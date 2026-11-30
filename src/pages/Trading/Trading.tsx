@@ -81,7 +81,7 @@ const Trading = () => {
         transition={{ duration: 0.5 }}
       >
         <h1 className="text-3xl font-bold font-orbitron text-gradient mb-2">Trading</h1>
-        <p className="text-white/70">Buy and sell stocks with real-time market data.</p>
+        <p className="text-white/70">Buy and sell stocks as simulated prices tick in real time.</p>
       </motion.div>
 
       {/* Filters and Search */}

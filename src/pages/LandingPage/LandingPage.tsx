@@ -89,8 +89,8 @@ const LandingPage = () => {
             {[
               {
                 icon: <TrendingUp className="text-neon-cyan" size={32} />,
-                title: "Real-Time Trading",
-                description: "Practice trading with real market data without risking real money."
+                title: "Live-Ticking Trading",
+                description: "Practice buying and selling as simulated prices tick, without risking real money."
               },
               {
                 icon: <Users className="text-neon-pink" size={32} />,
@@ -141,7 +141,7 @@ const LandingPage = () => {
               Ready to Play the Market?
             </h2>
             <p className="text-white/80 text-center mb-8 max-w-2xl mx-auto">
-              Join thousands of traders in our virtual stock market arena. Start with $100,000 in virtual currency and test your trading strategies risk-free.
+              Step into a virtual stock market arena. Start with $100,000 in virtual currency and test your trading strategies risk-free.
             </p>
             <div className="flex justify-center">
               <Link to="/register" className="neon-button-filled py-3 px-8 flex items-center gap-2">
