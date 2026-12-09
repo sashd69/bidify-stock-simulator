@@ -4,7 +4,7 @@ import { NOT_CONFIGURED_MESSAGE, supabase, supabaseConfigured } from '../lib/sup
 
 /*
  * Real accounts via Supabase Auth: hashed passwords, email confirmation, password reset and
- * refreshable sessions. The database creates the profile and $100,000 wallet automatically
+ * refreshable sessions. The database creates the profile and ₹10,00,000 wallet automatically
  * when an account is created (see the handle_new_user trigger).
  */
 

@@ -8,7 +8,7 @@ import { DISCLAIMER } from '../ui/Disclaimer';
 const steps = [
   {
     icon: Wallet,
-    title: 'You start with $100,000 of virtual money',
+    title: 'You start with ₹10,00,000 of virtual money',
     body: (
       <>
         <p>It isn’t real money, so you can experiment, make mistakes and learn without any risk.</p>
@@ -26,6 +26,10 @@ const steps = [
           total before you confirm.
         </p>
         <p>The cost comes out of your cash. When you sell, the money goes back in.</p>
+        <p className="text-muted text-sm">
+          You’ll trade well-known NSE companies like Reliance, TCS and HDFC Bank. Prices are simulated, so you can practise
+          any time, not just during market hours.
+        </p>
       </>
     ),
   },

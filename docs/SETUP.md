@@ -9,7 +9,8 @@ This takes about 15 minutes. You need Node 18 or newer and a free Supabase accou
 3. Paste and run each file from `supabase/migrations`, **in this order**:
    1. `20261209000000_core_schema.sql`: tables and access rules
    2. `20261209000100_functions.sql`: sign-up setup, trading and price functions
-   3. `20261209000200_seed_market.sql`: the stocks you can trade
+   3. `20261209000200_seed_market.sql`: the original sample stocks (replaced by step 4)
+   4. `20261211000000_india_market.sql`: switches to NSE stocks in rupees (₹10,00,000 starting cash, India time)
 
    Each should finish with "Success. No rows returned".
 
@@ -73,9 +74,9 @@ In the Vercel project → **Settings → Environment Variables**, add `VITE_SUPA
 npm run test:db
 ```
 
-This runs the real migrations on PGlite (Postgres compiled to WebAssembly) and checks 22 rules, including:
+This runs the real migrations on PGlite (Postgres compiled to WebAssembly) and checks 26 rules, including:
 
-- sign-up creates a $100,000 wallet; duplicate or invalid usernames roll the sign-up back
+- sign-up creates a ₹10,00,000 wallet; duplicate or invalid usernames roll the sign-up back
 - buying and selling update cash, shares and average cost correctly
 - you can't spend more cash than you have or sell shares you don't own, and failed orders change nothing
 - stale prices and more than 20 orders a minute are refused

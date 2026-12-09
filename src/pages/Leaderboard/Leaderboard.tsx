@@ -47,7 +47,7 @@ const Leaderboard = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Leaderboard" description="Everyone starts with $100,000. Ranked by total portfolio value." />
+      <PageHeader title="Leaderboard" description="Everyone starts with ₹10,00,000. Ranked by total portfolio value." />
 
       <div className="flex items-start gap-2 text-sm bg-neon-blue/10 border border-neon-blue/40 rounded-md p-3">
         <Info size={16} className="text-neon-cyan shrink-0 mt-0.5" aria-hidden="true" />

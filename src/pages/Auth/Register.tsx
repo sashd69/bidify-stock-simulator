@@ -94,7 +94,7 @@ const Register = () => {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Start with $100,000 of virtual money."
+      subtitle="Start with ₹10,00,000 of virtual money."
       footer={
         <>
           Already have an account?{' '}

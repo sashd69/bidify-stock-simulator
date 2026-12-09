@@ -10,8 +10,8 @@ import { friendlyError, supabase } from '../lib/supabase';
  * `validateOrder` below only exist to give instant feedback while typing.
  */
 
-export const STARTING_CASH = 100_000;
-export const MAX_SHARES_PER_ORDER = 10_000;
+export const STARTING_CASH = 1_000_000; // ₹10,00,000
+export const MAX_SHARES_PER_ORDER = 100_000; // 1,00,000
 
 export interface Holding {
   symbol: string;
@@ -82,15 +82,15 @@ export function validateOrder(opts: {
   const { side, quantity, price, cash, owned } = opts;
   if (!Number.isFinite(quantity) || !Number.isInteger(quantity)) return 'Enter a whole number of shares.';
   if (quantity < 1) return 'Enter at least 1 share.';
-  if (quantity > MAX_SHARES_PER_ORDER) return `You can trade up to ${MAX_SHARES_PER_ORDER.toLocaleString()} shares in one order.`;
+  if (quantity > MAX_SHARES_PER_ORDER) return `You can trade up to ${MAX_SHARES_PER_ORDER.toLocaleString('en-IN')} shares in one order.`;
   if (side === 'buy' && quantity * price > cash + 1e-9) {
     const max = Math.floor(cash / price);
     return max > 0
-      ? `Not enough cash. You can afford up to ${max.toLocaleString()} share${max === 1 ? '' : 's'}.`
+      ? `Not enough cash. You can afford up to ${max.toLocaleString('en-IN')} share${max === 1 ? '' : 's'}.`
       : 'Not enough cash to buy even 1 share.';
   }
   if (side === 'sell' && quantity > owned) {
-    return owned > 0 ? `You only own ${owned.toLocaleString()} share${owned === 1 ? '' : 's'}.` : 'You don’t own any shares of this stock.';
+    return owned > 0 ? `You only own ${owned.toLocaleString('en-IN')} share${owned === 1 ? '' : 's'}.` : 'You don’t own any shares of this stock.';
   }
   return null;
 }

@@ -15,7 +15,7 @@ export const glossary = {
   },
   totalReturn: {
     term: 'Total return',
-    text: 'How much your portfolio has grown or shrunk since you started with $100,000.',
+    text: 'How much your portfolio has grown or shrunk since you started with ₹10,00,000.',
   },
   dayChange: {
     term: 'Today’s change',
@@ -48,6 +48,10 @@ export const glossary = {
   marketOrder: {
     term: 'Market order',
     text: 'Buy or sell right away at the current price. The final price can differ slightly from what you see if it moves.',
+  },
+  marketHours: {
+    term: 'Market hours',
+    text: 'In real life, India’s stock exchanges (NSE and BSE) are open 9:15 AM–3:30 PM IST, Monday to Friday, except exchange holidays. Bidify’s prices are simulated, so you can practise any time.',
   },
   allocation: {
     term: 'Allocation',
