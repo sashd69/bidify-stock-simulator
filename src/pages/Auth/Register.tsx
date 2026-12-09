@@ -5,6 +5,7 @@ import { AuthError, useAuth } from '../../contexts/AuthContext';
 import { Field } from '../../components/ui/Field';
 import { InlineAlert } from '../../components/ui/States';
 import { PASSWORD_RULE, USERNAME_RULE, validateEmail, validateNewPassword, validateUsername } from '../../lib/validation';
+import { NOT_CONFIGURED_MESSAGE, supabaseConfigured } from '../../lib/supabase';
 import { AuthShell } from './AuthShell';
 
 type Errors = Partial<Record<'username' | 'email' | 'password' | 'confirm' | 'terms', string>>;
@@ -18,6 +19,7 @@ const Register = () => {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const refs = {
     username: useRef<HTMLInputElement>(null),
     email: useRef<HTMLInputElement>(null),
@@ -30,6 +32,25 @@ const Register = () => {
   const navigate = useNavigate();
 
   if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+
+  if (sentTo) {
+    return (
+      <AuthShell
+        title="Check your email"
+        subtitle="One more step to activate your account."
+        footer={
+          <Link to="/login" className="text-neon-cyan hover:underline rounded">
+            Go to sign in
+          </Link>
+        }
+      >
+        <InlineAlert tone="success">
+          We sent a confirmation link to <strong>{sentTo}</strong>. Click it to activate your account, then sign in. It can
+          take a minute or two; check your spam folder too.
+        </InlineAlert>
+      </AuthShell>
+    );
+  }
 
   const validate = (): Errors => ({
     username: validateUsername(username),
@@ -55,8 +76,9 @@ const Register = () => {
 
     setIsLoading(true);
     try {
-      await register(username, email, password);
-      navigate('/dashboard', { replace: true });
+      const { needsConfirmation } = await register(username, email, password);
+      if (needsConfirmation) setSentTo(email.trim());
+      else navigate('/dashboard', { replace: true });
     } catch (err) {
       if (err instanceof AuthError && (err.field === 'email' || err.field === 'username')) {
         setErrors({ [err.field]: err.message });
@@ -82,6 +104,11 @@ const Register = () => {
         </>
       }
     >
+      {!supabaseConfigured && (
+        <div className="mb-4">
+          <InlineAlert tone="error">{NOT_CONFIGURED_MESSAGE}</InlineAlert>
+        </div>
+      )}
       {formError && (
         <div className="mb-4">
           <InlineAlert tone="error">{formError}</InlineAlert>

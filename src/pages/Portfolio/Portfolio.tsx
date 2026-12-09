@@ -10,15 +10,15 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { SortDir, SortHeader } from '../../components/ui/SortHeader';
 import { Change } from '../../components/ui/Change';
 import { InfoTip } from '../../components/ui/InfoTip';
-import { EmptyState, SkeletonRows } from '../../components/ui/States';
+import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/States';
 import { formatInt, formatMoney } from '../../lib/format';
 import StockDetail from '../Trading/StockDetail';
 
 type SortKey = 'symbol' | 'quantity' | 'marketValue' | 'profit';
 
 const Portfolio = () => {
-  const { status } = useMarket();
-  const { holdings, investedValue, cash, totalValue } = usePortfolio();
+  const { status: marketStatus, error: marketError, refresh } = useMarket();
+  const { status: portfolioStatus, error: portfolioError, reload, holdings, investedValue, cash, totalValue } = usePortfolio();
   const [searchTerm, setSearchTerm] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('marketValue');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -45,7 +45,20 @@ const Portfolio = () => {
     }
   };
 
-  if (status === 'loading') {
+  if (portfolioStatus === 'error' || marketStatus === 'error') {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Portfolio" description="What you own and how it’s doing." />
+        <div className="card">
+          <ErrorState
+            message={(portfolioStatus === 'error' ? portfolioError : marketError) ?? 'We couldn’t load your portfolio.'}
+            onRetry={() => (portfolioStatus === 'error' ? reload() : refresh())}
+          />
+        </div>
+      </div>
+    );
+  }
+  if (portfolioStatus === 'loading' || marketStatus === 'loading') {
     return (
       <div className="space-y-6">
         <PageHeader title="Portfolio" description="What you own and how it’s doing." />

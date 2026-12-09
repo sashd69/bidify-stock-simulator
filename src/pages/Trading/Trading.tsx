@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, RefreshCw, SearchX } from 'lucide-react';
+import { Search, RefreshCw, SearchX, Star } from 'lucide-react';
 import { useMarket } from '../../contexts/MarketContext';
 import { usePortfolio } from '../../contexts/PortfolioContext';
 import { Stock } from '../../utils/mockData';
@@ -15,7 +15,9 @@ type SortKey = 'symbol' | 'price' | 'changePercent' | 'volume';
 
 const Trading = () => {
   const { stocks, status, error, lastUpdated, refreshing, refresh } = useMarket();
-  const { sharesOwned } = usePortfolio();
+  const { sharesOwned, watchlist, toggleWatch } = usePortfolio();
+  const [watchOnly, setWatchOnly] = useState(false);
+  const [watchError, setWatchError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [industry, setIndustry] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('symbol');
@@ -27,14 +29,14 @@ const Trading = () => {
   const rows = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return stocks
-      .filter(s => (!q || s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)) && (!industry || s.industry === industry))
+      .filter(s => (!q || s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)) && (!industry || s.industry === industry) && (!watchOnly || watchlist.has(s.symbol)))
       .sort((a: Stock, b: Stock) => {
         const av = a[sortKey];
         const bv = b[sortKey];
         const cmp = typeof av === 'string' ? av.localeCompare(bv as string) : (av as number) - (bv as number);
         return sortDir === 'asc' ? cmp : -cmp;
       });
-  }, [stocks, searchTerm, industry, sortKey, sortDir]);
+  }, [stocks, searchTerm, industry, watchOnly, watchlist, sortKey, sortDir]);
 
   const onSort = (k: SortKey) => {
     if (k === sortKey) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
@@ -47,6 +49,16 @@ const Trading = () => {
   const clearFilters = () => {
     setSearchTerm('');
     setIndustry('');
+    setWatchOnly(false);
+  };
+
+  const onStar = async (symbol: string) => {
+    setWatchError(null);
+    try {
+      await toggleWatch(symbol);
+    } catch (e) {
+      setWatchError(e instanceof Error ? e.message : 'Couldn’t update your watchlist.');
+    }
   };
 
   return (
@@ -82,6 +94,16 @@ const Trading = () => {
           </select>
           <button
             type="button"
+            onClick={() => setWatchOnly(w => !w)}
+            aria-pressed={watchOnly}
+            className={`neon-button px-3 shrink-0 ${watchOnly ? 'bg-neon-blue/20' : ''}`}
+          >
+            <Star size={16} aria-hidden="true" className={watchOnly ? 'fill-current' : ''} />
+            <span className="hidden sm:inline">Watchlist</span>
+            <span className="sr-only sm:hidden">Show watchlist only</span>
+          </button>
+          <button
+            type="button"
             onClick={refresh}
             disabled={refreshing}
             aria-label="Refresh prices"
@@ -93,10 +115,11 @@ const Trading = () => {
       </div>
 
       <p className="text-xs text-muted -mt-2">
-        Prices are simulated and update every few seconds
+        Prices are simulated and update every few seconds. Tap ☆ to add a stock to your watchlist
         {lastUpdated && <> · last updated {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</>}
       </p>
 
+      {watchError && <InlineAlert tone="error">{watchError}</InlineAlert>}
       {error && status === 'ready' && <InlineAlert tone="error">{error} Showing the last prices we received.</InlineAlert>}
 
       <section aria-labelledby="stocks-heading" className="card p-0 sm:p-2">
@@ -111,15 +134,17 @@ const Trading = () => {
           <ErrorState message={error ?? 'We couldn’t load prices.'} onRetry={refresh} />
         ) : rows.length === 0 ? (
           <EmptyState
-            icon={<SearchX size={22} />}
-            title="No stocks match your search"
+            icon={watchOnly && watchlist.size === 0 ? <Star size={22} /> : <SearchX size={22} />}
+            title={watchOnly && watchlist.size === 0 ? 'Your watchlist is empty' : 'No stocks match your search'}
             action={
               <button type="button" className="neon-button" onClick={clearFilters}>
                 Clear search and filters
               </button>
             }
           >
-            Try a different company name or symbol, or show all industries.
+            {watchOnly && watchlist.size === 0
+              ? "Tap the star next to any stock to keep an eye on it here."
+              : "Try a different company name or symbol, or show all industries."}
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -161,13 +186,24 @@ const Trading = () => {
                   return (
                     <tr key={stock.symbol} className="border-b border-grid-blue/50 last:border-0 hover:bg-grid-blue/30">
                       <th scope="row" className="td text-left font-normal">
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-neon-blue">{stock.symbol}</span>
-                          <span className="text-white text-sm">{stock.name}</span>
-                          <span className="text-muted text-xs hidden sm:block">
-                            {stock.industry}
-                            {owned > 0 && <> · you own {formatInt(owned)}</>}
-                          </span>
+                        <div className="flex items-start gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onStar(stock.symbol)}
+                            aria-pressed={watchlist.has(stock.symbol)}
+                            aria-label={`Watch ${stock.symbol}`}
+                            className={`mt-0.5 p-1 -m-1 rounded ${watchlist.has(stock.symbol) ? 'text-warning' : 'text-muted hover:text-white'}`}
+                          >
+                            <Star size={16} aria-hidden="true" className={watchlist.has(stock.symbol) ? 'fill-current' : ''} />
+                          </button>
+                          <div className="flex flex-col">
+                            <span className="font-semibold text-neon-blue">{stock.symbol}</span>
+                            <span className="text-white text-sm">{stock.name}</span>
+                            <span className="text-muted text-xs hidden sm:block">
+                              {stock.industry}
+                              {owned > 0 && <> · you own {formatInt(owned)}</>}
+                            </span>
+                          </div>
                         </div>
                       </th>
                       <td className="td text-right font-medium num">{formatMoney(stock.price)}</td>

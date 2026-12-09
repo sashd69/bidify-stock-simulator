@@ -19,6 +19,8 @@ const Leaderboard = lazy(() => import('./pages/Leaderboard/Leaderboard'));
 const Challenges = lazy(() => import('./pages/Challenges/Challenges'));
 const Login = lazy(() => import('./pages/Auth/Login'));
 const Register = lazy(() => import('./pages/Auth/Register'));
+const ForgotPassword = lazy(() => import('./pages/Auth/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/Auth/ResetPassword'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 function App() {
@@ -36,6 +38,8 @@ function App() {
                     <Route path="/" element={<LandingPage />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} />
+                    <Route path="/reset-password" element={<ResetPassword />} />
 
                     <Route
                       element={

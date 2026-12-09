@@ -1,10 +1,11 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { readJSON, removeKey, writeJSON } from '../lib/storage';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
+import { NOT_CONFIGURED_MESSAGE, supabase, supabaseConfigured } from '../lib/supabase';
 
 /*
- * PHASE 1 NOTE: sign-in is still simulated in the browser. Phase 2 replaces the inside of this file
- * with Supabase Auth (real passwords, email confirmation, password reset). The shape of the context
- * (user, login, register, logout) stays the same so the pages don't need to change again.
+ * Real accounts via Supabase Auth: hashed passwords, email confirmation, password reset and
+ * refreshable sessions. The database creates the profile and $100,000 wallet automatically
+ * when an account is created (see the handle_new_user trigger).
  */
 
 export interface User {
@@ -14,27 +15,29 @@ export interface User {
   onboarded: boolean;
 }
 
-interface StoredAccount {
-  id: string;
-  username: string;
-  onboarded: boolean;
-}
-
 interface AuthContextType {
   user: User | null;
+  /** True until we know whether there is a saved session. */
+  loading: boolean;
   isAuthenticated: boolean;
+  /** True after the user arrives from a password-reset email link. */
+  recovering: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (username: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  register: (username: string, email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
+  logout: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
+  resendConfirmation: (email: string) => Promise<void>;
   completeOnboarding: () => void;
   restartOnboarding: () => void;
 }
 
-const SESSION_KEY = 'bidify:session';
-const ACCOUNTS_KEY = 'bidify:accounts';
-
 export class AuthError extends Error {
-  constructor(message: string, public field?: 'email' | 'username' | 'password') {
+  constructor(
+    message: string,
+    public field?: 'email' | 'username' | 'password',
+    public code?: string,
+  ) {
     super(message);
   }
 }
@@ -48,67 +51,178 @@ export const useAuth = () => {
   return context;
 };
 
-const normaliseEmail = (email: string) => email.trim().toLowerCase();
+const siteUrl = () => window.location.origin;
 
-/** Stable id per email, so each demo account gets its own portfolio. */
-function idForEmail(email: string): string {
-  let h = 5381;
-  for (const ch of email) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
-  return `local-${h.toString(36)}`;
+/** Map Supabase Auth errors to plain language, without revealing whether an email is registered. */
+function toAuthError(err: SupabaseAuthError | Error): AuthError {
+  const msg = err.message || '';
+  const status = (err as SupabaseAuthError).status;
+  if (status === 429 || /rate limit|too many/i.test(msg)) {
+    return new AuthError('Too many attempts. Please wait a few minutes and try again.');
+  }
+  if (/invalid login credentials/i.test(msg)) return new AuthError('Email or password is incorrect.');
+  if (/email not confirmed/i.test(msg)) {
+    return new AuthError('Please confirm your email first. Check your inbox for the link we sent.', 'email', 'email_not_confirmed');
+  }
+  if (/already registered|already exists/i.test(msg)) {
+    return new AuthError('An account with this email already exists. Try signing in instead.', 'email');
+  }
+  if (/password/i.test(msg) && /(short|weak|at least|characters)/i.test(msg)) return new AuthError(msg, 'password');
+  if (/database error saving new user/i.test(msg)) {
+    // Our sign-up trigger rejected the username (most often: someone took it a moment ago).
+    return new AuthError('That username is taken. Try another one.', 'username');
+  }
+  if (/failed to fetch|network/i.test(msg)) {
+    return new AuthError('We couldn’t reach the server. Check your internet connection and try again.');
+  }
+  console.error('[auth]', err);
+  return new AuthError('Something went wrong. Please try again.');
 }
 
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+function requireConfig() {
+  if (!supabaseConfigured) throw new AuthError(NOT_CONFIGURED_MESSAGE);
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Read the session synchronously on first render. Doing it in useEffect (as before) meant the
-  // first render saw "logged out", so refreshing any app page bounced the user to /login.
-  const [user, setUser] = useState<User | null>(() => readJSON<User | null>(SESSION_KEY, null));
+  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(supabaseConfigured);
+  const [recovering, setRecovering] = useState(false);
 
-  const persist = useCallback((next: User | null) => {
-    setUser(next);
-    if (next) {
-      writeJSON(SESSION_KEY, next);
-      const accounts = readJSON<Record<string, StoredAccount>>(ACCOUNTS_KEY, {});
-      accounts[next.email] = { id: next.id, username: next.username, onboarded: next.onboarded };
-      writeJSON(ACCOUNTS_KEY, accounts);
-    } else {
-      removeKey(SESSION_KEY);
+  // Load the profile row for a session (username, onboarding state).
+  const loadProfile = useCallback(async (s: Session | null) => {
+    if (!s) {
+      setUser(null);
+      return;
     }
+    const { data, error } = await supabase.from('profiles').select('username, onboarded_at').eq('id', s.user.id).maybeSingle();
+    if (error) console.error('[auth] could not load profile', error);
+    setUser({
+      id: s.user.id,
+      email: s.user.email ?? '',
+      username: data?.username ?? (s.user.user_metadata?.username as string | undefined) ?? 'trader',
+      onboarded: Boolean(data?.onboarded_at),
+    });
   }, []);
 
-  const login = useCallback(async (rawEmail: string, _password: string) => {
-    await delay(500);
-    const email = normaliseEmail(rawEmail);
-    const account = readJSON<Record<string, StoredAccount>>(ACCOUNTS_KEY, {})[email];
-    if (!account) {
-      throw new AuthError('We couldn’t find an account with that email. Check it, or create an account.', 'email');
-    }
-    persist({ id: account.id, username: account.username, email, onboarded: account.onboarded });
-  }, [persist]);
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    let active = true;
 
-  const register = useCallback(async (username: string, rawEmail: string, _password: string) => {
-    await delay(500);
-    const email = normaliseEmail(rawEmail);
-    const accounts = readJSON<Record<string, StoredAccount>>(ACCOUNTS_KEY, {});
-    if (accounts[email]) {
-      throw new AuthError('An account with this email already exists. Try signing in instead.', 'email');
-    }
-    const taken = Object.values(accounts).some(a => a.username.toLowerCase() === username.trim().toLowerCase());
-    if (taken) throw new AuthError('That username is taken. Try another one.', 'username');
-    persist({ id: idForEmail(email), username: username.trim(), email, onboarded: false });
-  }, [persist]);
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      setSession(data.session);
+      await loadProfile(data.session);
+      if (active) setLoading(false);
+    });
 
-  const logout = useCallback(() => persist(null), [persist]);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (event === 'SIGNED_OUT') setRecovering(false);
+      // Supabase advises not awaiting other Supabase calls inside this callback.
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+        setTimeout(() => loadProfile(s), 0);
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [loadProfile]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      requireConfig();
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw toAuthError(error);
+      setSession(data.session);
+      await loadProfile(data.session);
+    },
+    [loadProfile],
+  );
+
+  const register = useCallback(
+    async (username: string, email: string, password: string) => {
+      requireConfig();
+      const { data: available, error: checkError } = await supabase.rpc('username_available', { p_username: username.trim() });
+      if (checkError) throw toAuthError(checkError as unknown as Error);
+      if (available === false) throw new AuthError('That username is taken. Try another one.', 'username');
+
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { username: username.trim() }, emailRedirectTo: `${siteUrl()}/login?confirmed=1` },
+      });
+      if (error) throw toAuthError(error);
+      if (data.session) {
+        setSession(data.session);
+        await loadProfile(data.session);
+        return { needsConfirmation: false };
+      }
+      // Email confirmation is on: the account exists but can't sign in until the link is clicked.
+      return { needsConfirmation: true };
+    },
+    [loadProfile],
+  );
+
+  const logout = useCallback(async () => {
+    await supabase.auth.signOut();
+    setSession(null);
+    setUser(null);
+  }, []);
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    requireConfig();
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${siteUrl()}/reset-password` });
+    // Only surface rate-limit/network problems. Never say whether the email has an account.
+    if (error && ((error as SupabaseAuthError).status === 429 || /fetch|network/i.test(error.message))) throw toAuthError(error);
+  }, []);
+
+  const updatePassword = useCallback(async (password: string) => {
+    requireConfig();
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw toAuthError(error);
+    setRecovering(false);
+  }, []);
+
+  const resendConfirmation = useCallback(async (email: string) => {
+    requireConfig();
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: `${siteUrl()}/login?confirmed=1` } });
+    if (error) throw toAuthError(error);
+  }, []);
+
   const completeOnboarding = useCallback(() => {
-    if (user) persist({ ...user, onboarded: true });
-  }, [user, persist]);
+    if (!user) return;
+    setUser({ ...user, onboarded: true });
+    supabase
+      .from('profiles')
+      .update({ onboarded_at: new Date().toISOString() })
+      .eq('id', user.id)
+      .then(({ error }) => error && console.error('[auth] could not save onboarding state', error));
+  }, [user]);
+
   const restartOnboarding = useCallback(() => {
     setUser(prev => (prev ? { ...prev, onboarded: false } : prev));
   }, []);
 
   const value = useMemo(
-    () => ({ user, isAuthenticated: !!user, login, register, logout, completeOnboarding, restartOnboarding }),
-    [user, login, register, logout, completeOnboarding, restartOnboarding],
+    () => ({
+      user,
+      loading,
+      isAuthenticated: !!session && !!user,
+      recovering,
+      login,
+      register,
+      logout,
+      requestPasswordReset,
+      updatePassword,
+      resendConfirmation,
+      completeOnboarding,
+      restartOnboarding,
+    }),
+    [user, loading, session, recovering, login, register, logout, requestPasswordReset, updatePassword, resendConfirmation, completeOnboarding, restartOnboarding],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

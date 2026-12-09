@@ -9,40 +9,68 @@ import { usePortfolio } from '../../contexts/PortfolioContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Change } from '../../components/ui/Change';
 import { InfoTip } from '../../components/ui/InfoTip';
-import { EmptyState, SkeletonRows } from '../../components/ui/States';
+import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/States';
 import { formatInt, formatMoney } from '../../lib/format';
 import PortfolioSummary from './PortfolioSummary';
 import StockNews from './StockNews';
 
 const Dashboard = () => {
   const { user } = useAuth();
-  const { status } = useMarket();
-  const { history, holdings, trades } = usePortfolio();
+  const { status: marketStatus, error: marketError, refresh } = useMarket();
+  const { status, error, reload, history, holdings, trades } = usePortfolio();
 
   const topHoldings = [...holdings].sort((a, b) => b.marketValue - a.marketValue).slice(0, 5);
   const recentTrades = trades.slice(0, 5);
 
+  const header = (
+    <PageHeader
+      title="Dashboard"
+      description={`Welcome${user ? `, ${user.username}` : ''}. Here’s how your virtual portfolio is doing.`}
+      actions={
+        <Link to="/trading" className="neon-button-filled">
+          <ShoppingCart size={16} aria-hidden="true" /> Trade
+        </Link>
+      }
+    />
+  );
+
+  // Don't show "you own nothing" while data is still on its way, or if it failed to load.
+  if (status === 'error' || marketStatus === 'error') {
+    return (
+      <div className="space-y-6">
+        {header}
+        <div className="card">
+          <ErrorState
+            message={(status === 'error' ? error : marketError) ?? 'We couldn’t load your dashboard.'}
+            onRetry={() => (status === 'error' ? reload() : refresh())}
+          />
+        </div>
+      </div>
+    );
+  }
+  if (status === 'loading' || marketStatus === 'loading') {
+    return (
+      <div className="space-y-6">
+        {header}
+        <SkeletonRows rows={2} cols={4} />
+        <SkeletonRows rows={6} cols={3} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Dashboard"
-        description={`Welcome${user ? `, ${user.username}` : ''}. Here’s how your virtual portfolio is doing.`}
-        actions={
-          <Link to="/trading" className="neon-button-filled">
-            <ShoppingCart size={16} aria-hidden="true" /> Trade
-          </Link>
-        }
-      />
+      {header}
 
-      {status === 'loading' ? <SkeletonRows rows={2} cols={4} /> : <PortfolioSummary />}
+      <PortfolioSummary />
 
       <section aria-labelledby="perf-heading" className="card">
         <h2 id="perf-heading" className="text-xl mb-4">
           Portfolio value over time
         </h2>
         {history.length < 2 ? (
-          <EmptyState icon={<LineChart size={22} />} title="Your chart starts after your first trades">
-            Each trade (and each day you visit) adds a point, so you can see your portfolio grow or shrink over time.
+          <EmptyState icon={<LineChart size={22} />} title="Your chart builds up day by day">
+            We save your portfolio’s value once a day (whenever you visit or trade). After your second day you’ll see a line here.
           </EmptyState>
         ) : (
           <div className="h-72" role="img" aria-label={`Line chart of your portfolio value. Latest value ${formatMoney(history[history.length - 1].value)}.`}>
