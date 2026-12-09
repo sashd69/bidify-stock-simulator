@@ -37,8 +37,11 @@ function getBotResponse(raw: string): string {
   if (/\b(buy|sell|trade|order)\b/.test(input)) {
     return 'To trade:\n1. Open “Trade” in the menu\n2. Find a company and press Trade\n3. Choose Buy or Sell and how many shares\n4. Check the total, then confirm\n\nBuying uses your cash; selling adds it back.';
   }
+  if (/market (hours|timing|time|open|closed)|when.*(open|close)|trading hours|nse|bse/.test(input)) {
+    return 'In real life, the NSE and BSE are open 9:15 AM–3:30 PM IST, Monday to Friday, except exchange holidays. Bidify’s prices are simulated, so you can practise any time, even at night or on weekends.';
+  }
   if (/balance|cash|money/.test(input)) {
-    return 'Your cash is shown at the top of the screen. Everyone starts with $100,000 of virtual money. It updates as soon as a trade goes through.';
+    return 'Your cash is shown at the top of the screen. Everyone starts with ₹10,00,000 (10 lakh) of virtual money. It updates as soon as a trade goes through.';
   }
   if (/challenge|reward/.test(input)) {
     return 'Challenges are practice goals, like owning stocks from 5 different industries. Open “Challenges” to see your progress.';

@@ -68,7 +68,7 @@ const PortfolioSummary = () => {
         value={<Change value={totalReturn} size={18} className="text-xl" />}
         footer={
           <span className="text-muted">
-            <Change value={totalReturn} percent={totalReturnPercent} showMoney={false} /> since you started with $100,000
+            <Change value={totalReturn} percent={totalReturnPercent} showMoney={false} /> since you started with ₹10,00,000
           </span>
         }
       />

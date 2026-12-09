@@ -11,7 +11,7 @@ const features = [
   {
     icon: GraduationCap,
     title: 'Learn by doing',
-    description: 'Buy and sell real company names with prices that move, and see what happens to your money.',
+    description: 'Buy and sell shares of well-known NSE companies as simulated prices move, and see what happens to your money.',
   },
   {
     icon: ShieldCheck,
@@ -31,7 +31,7 @@ const features = [
 ];
 
 const steps = [
-  { icon: Wallet, title: 'Get $100,000', text: 'Create a free account and receive $100,000 of virtual cash.' },
+  { icon: Wallet, title: 'Get ₹10 lakh', text: 'Create a free account and receive ₹10,00,000 of virtual cash.' },
   { icon: ShoppingCart, title: 'Make a trade', text: 'Pick a company, choose how many shares, and confirm.' },
   { icon: PieChart, title: 'Track and learn', text: 'Watch your portfolio change and see what worked.' },
 ];
@@ -72,10 +72,10 @@ const LandingPage = () => {
                 <p className="inline-block text-xs uppercase tracking-wider px-2.5 py-1 rounded border border-neon-cyan/50 text-neon-cyan mb-4">
                   Virtual money · Free
                 </p>
-                <h1 className="text-gradient text-4xl md:text-5xl font-bold mb-4 leading-tight">Learn the stock market without risking a cent</h1>
+                <h1 className="text-gradient text-4xl md:text-5xl font-bold mb-4 leading-tight">Learn the stock market without risking a rupee</h1>
                 <p className="text-white/90 mb-8 text-lg">
-                  Bidify gives you $100,000 of virtual money to practise buying and selling stocks, with simple explanations
-                  along the way.
+                  Bidify gives you ₹10,00,000 of virtual money to practise buying and selling Indian stocks like Reliance, TCS and
+                  HDFC Bank, with simple explanations along the way.
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <Link to={isAuthenticated ? '/dashboard' : '/register'} className="neon-button-filled py-3 px-7">
@@ -149,7 +149,7 @@ const LandingPage = () => {
               <h2 id="cta-heading" className="text-3xl font-bold mb-4 text-gradient">
                 Ready for your first trade?
               </h2>
-              <p className="text-white/90 mb-8">It takes a minute to sign up. No card, no real money, ever.</p>
+              <p className="text-white/90 mb-8">It takes a minute to sign up. No card, no UPI, no real money, ever.</p>
               <Link to={isAuthenticated ? '/trading' : '/register'} className="neon-button-filled py-3 px-8">
                 {isAuthenticated ? 'Make a trade' : 'Create free account'} <ArrowRight size={18} aria-hidden="true" />
               </Link>

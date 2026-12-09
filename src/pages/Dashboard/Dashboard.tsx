@@ -132,7 +132,7 @@ const Dashboard = () => {
                 </Link>
               }
             >
-              You have $100,000 of virtual cash ready to use.
+              You have ₹10,00,000 of virtual cash ready to use.
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">

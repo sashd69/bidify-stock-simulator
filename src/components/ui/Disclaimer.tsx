@@ -1,7 +1,7 @@
 import { ShieldAlert } from 'lucide-react';
 
 export const DISCLAIMER =
-  'Bidify uses virtual money only. Prices are simulated for learning and may not match real markets. Nothing here is financial advice.';
+  'Bidify uses virtual money only. Prices are simulated for learning and are not real NSE or BSE prices. Bidify is not a SEBI-registered adviser, and nothing here is investment advice.';
 
 export function Disclaimer({ compact = false }: { compact?: boolean }) {
   return (

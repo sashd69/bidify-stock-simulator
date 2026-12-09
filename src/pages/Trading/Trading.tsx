@@ -75,7 +75,7 @@ const Trading = () => {
             id="stock-search"
             type="search"
             className="input pl-10"
-            placeholder="Search by symbol or company, e.g. AAPL or Apple"
+            placeholder="Search by symbol or company, e.g. TCS or Infosys"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
           />
@@ -114,9 +114,13 @@ const Trading = () => {
         </div>
       </div>
 
-      <p className="text-xs text-muted -mt-2">
-        Prices are simulated and update every few seconds. Tap ☆ to add a stock to your watchlist
-        {lastUpdated && <> · last updated {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</>}
+      <p className="text-xs text-muted -mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span>NSE stocks with simulated prices in ₹, updated every few seconds. Practise any time</span>
+        <InfoTip term="marketHours" />
+        <span>· Tap ☆ to add a stock to your watchlist</span>
+        {lastUpdated && (
+          <span>· last updated {lastUpdated.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span>
+        )}
       </p>
 
       {watchError && <InlineAlert tone="error">{watchError}</InlineAlert>}
