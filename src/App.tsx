@@ -1,73 +1,66 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import LandingPage from './pages/LandingPage/LandingPage';
-import Dashboard from './pages/Dashboard/Dashboard';
-import Portfolio from './pages/Portfolio/Portfolio';
-import Trading from './pages/Trading/Trading';
-import Leaderboard from './pages/Leaderboard/Leaderboard';
-import Challenges from './pages/Challenges/Challenges';
-import Login from './pages/Auth/Login';
-import Register from './pages/Auth/Register';
-import ProtectedRoute from './components/Auth/ProtectedRoute';
+import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './contexts/AuthContext';
+import { MarketProvider } from './contexts/MarketContext';
+import { PortfolioProvider } from './contexts/PortfolioContext';
+import ProtectedRoute from './components/Auth/ProtectedRoute';
 import Layout from './components/Layout/Layout';
 import ChatBot from './components/Chat/ChatBot';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { Spinner } from './components/ui/States';
+import LandingPage from './pages/LandingPage/LandingPage';
+
+// Each page loads on demand, so the landing page doesn't download Chart.js and every other screen.
+const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
+const Portfolio = lazy(() => import('./pages/Portfolio/Portfolio'));
+const Trading = lazy(() => import('./pages/Trading/Trading'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard/Leaderboard'));
+const Challenges = lazy(() => import('./pages/Challenges/Challenges'));
+const Login = lazy(() => import('./pages/Auth/Login'));
+const Register = lazy(() => import('./pages/Auth/Register'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <div className="scanline"></div>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          
-          <Route element={<Layout />}>
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <Dashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/portfolio"
-              element={
-                <ProtectedRoute>
-                  <Portfolio />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/trading"
-              element={
-                <ProtectedRoute>
-                  <Trading />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/leaderboard"
-              element={
-                <ProtectedRoute>
-                  <Leaderboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/challenges"
-              element={
-                <ProtectedRoute>
-                  <Challenges />
-                </ProtectedRoute>
-              }
-            />
-          </Route>
-        </Routes>
-        <ChatBot />
-      </AuthProvider>
-    </Router>
+    // reducedMotion="user": Framer Motion skips movement for people who ask their OS for less motion.
+    <MotionConfig reducedMotion="user">
+      <Router>
+        <AuthProvider>
+          <MarketProvider>
+            <PortfolioProvider>
+              <div className="scanline" aria-hidden="true" />
+              <ErrorBoundary>
+                <Suspense fallback={<Spinner className="min-h-screen" />}>
+                  <Routes>
+                    <Route path="/" element={<LandingPage />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/register" element={<Register />} />
+
+                    <Route
+                      element={
+                        <ProtectedRoute>
+                          <Layout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route path="/dashboard" element={<Dashboard />} />
+                      <Route path="/portfolio" element={<Portfolio />} />
+                      <Route path="/trading" element={<Trading />} />
+                      <Route path="/leaderboard" element={<Leaderboard />} />
+                      <Route path="/challenges" element={<Challenges />} />
+                    </Route>
+
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </ErrorBoundary>
+              <ChatBot />
+            </PortfolioProvider>
+          </MarketProvider>
+        </AuthProvider>
+      </Router>
+    </MotionConfig>
   );
 }
 

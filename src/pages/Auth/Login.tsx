@@ -1,127 +1,100 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Lock, Mail } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { useAuth } from '../../contexts/AuthContext';
+import { useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Lock, Mail } from 'lucide-react';
+import { AuthError, useAuth } from '../../contexts/AuthContext';
+import { Field } from '../../components/ui/Field';
+import { InlineAlert } from '../../components/ui/States';
+import { validateEmail } from '../../lib/validation';
+import { AuthShell } from './AuthShell';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [formError, setFormError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  
-  const { login } = useAuth();
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from ?? '/dashboard';
+
+  if (isAuthenticated) return <Navigate to={from} replace />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setFormError('');
+    const next = {
+      email: validateEmail(email),
+      password: password ? undefined : 'Enter your password.',
+    };
+    setErrors(next);
+    if (next.email) return emailRef.current?.focus();
+    if (next.password) return passwordRef.current?.focus();
+
     setIsLoading(true);
-    
     try {
       await login(email, password);
-      navigate('/dashboard');
+      navigate(from, { replace: true });
     } catch (err) {
-      setError('Invalid email or password');
+      if (err instanceof AuthError && err.field === 'email') {
+        setErrors({ email: err.message });
+        emailRef.current?.focus();
+      } else {
+        setFormError(err instanceof Error ? err.message : 'Sign-in failed. Please try again.');
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen grid-bg flex items-center justify-center px-4 py-12">
-      <div className="absolute top-0 left-0 w-full h-16 bg-dark-blue/80 backdrop-blur-md border-b border-grid-blue/30 flex items-center px-4">
-        <Link to="/" className="flex items-center gap-2 text-neon-blue">
-          <ArrowLeft size={18} />
-          <span className="font-orbitron">Back to Home</span>
-        </Link>
-      </div>
-      
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md relative"
-      >
-        <div className="card border-neon-blue/30 p-8">
-          <div className="text-center mb-6">
-            <h1 className="text-3xl font-orbitron text-gradient mb-2">Sign In</h1>
-            <p className="text-white/70">Access your trading dashboard</p>
-          </div>
-          
-          {error && (
-            <div className="bg-error/10 border border-error/30 text-error p-3 rounded mb-4 text-sm">
-              {error}
-            </div>
-          )}
-          
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label htmlFor="email" className="block text-white/80 mb-2 text-sm font-medium">
-                Email Address
-              </label>
-              <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50">
-                  <Mail size={18} />
-                </div>
-                <input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-dark-blue/50 border border-grid-blue/50 rounded py-2 pl-10 pr-3 
-                            text-white placeholder-white/30 focus:border-neon-blue focus:ring-1 focus:ring-neon-blue/50 
-                            focus:outline-none transition-all duration-200"
-                  placeholder="name@example.com"
-                  required
-                />
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <label htmlFor="password" className="block text-white/80 mb-2 text-sm font-medium">
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50">
-                  <Lock size={18} />
-                </div>
-                <input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-dark-blue/50 border border-grid-blue/50 rounded py-2 pl-10 pr-3 
-                            text-white placeholder-white/30 focus:border-neon-blue focus:ring-1 focus:ring-neon-blue/50 
-                            focus:outline-none transition-all duration-200"
-                  placeholder="••••••••"
-                  required
-                />
-              </div>
-            </div>
-            
-            <button
-              type="submit"
-              disabled={isLoading}
-              className={`w-full neon-button-filled py-3 flex justify-center ${
-                isLoading ? 'opacity-70 cursor-not-allowed' : ''
-              }`}
-            >
-              {isLoading ? 'Signing in...' : 'Sign In'}
-            </button>
-          </form>
-          
-          <div className="mt-6 text-center text-white/70 text-sm">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-neon-cyan hover:underline">
-              Create one
-            </Link>
-          </div>
+    <AuthShell
+      title="Sign in"
+      subtitle="Pick up where you left off."
+      footer={
+        <>
+          New to Bidify?{' '}
+          <Link to="/register" className="text-neon-cyan hover:underline rounded">
+            Create a free account
+          </Link>
+        </>
+      }
+    >
+      {formError && (
+        <div className="mb-4">
+          <InlineAlert tone="error">{formError}</InlineAlert>
         </div>
-        
-        <div className="absolute -z-10 inset-0 blur-[100px] bg-neon-blue/20 rounded-full"></div>
-      </motion.div>
-    </div>
+      )}
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <Field
+          ref={emailRef}
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          icon={<Mail size={18} />}
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          error={errors.email}
+          placeholder="name@example.com"
+        />
+        <Field
+          ref={passwordRef}
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          icon={<Lock size={18} />}
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          error={errors.password}
+        />
+        <button type="submit" disabled={isLoading} className="w-full neon-button-filled py-3">
+          {isLoading ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </AuthShell>
   );
 };
 

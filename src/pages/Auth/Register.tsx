@@ -1,179 +1,173 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, User, Mail, Lock } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { useAuth } from '../../contexts/AuthContext';
+import { useRef, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { User, Mail, Lock } from 'lucide-react';
+import { AuthError, useAuth } from '../../contexts/AuthContext';
+import { Field } from '../../components/ui/Field';
+import { InlineAlert } from '../../components/ui/States';
+import { PASSWORD_RULE, USERNAME_RULE, validateEmail, validateNewPassword, validateUsername } from '../../lib/validation';
+import { AuthShell } from './AuthShell';
+
+type Errors = Partial<Record<'username' | 'email' | 'password' | 'confirm' | 'terms', string>>;
 
 const Register = () => {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  
-  const { register } = useAuth();
+  const refs = {
+    username: useRef<HTMLInputElement>(null),
+    email: useRef<HTMLInputElement>(null),
+    password: useRef<HTMLInputElement>(null),
+    confirm: useRef<HTMLInputElement>(null),
+    terms: useRef<HTMLInputElement>(null),
+  };
+
+  const { register, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+
+  const validate = (): Errors => ({
+    username: validateUsername(username),
+    email: validateEmail(email),
+    password: validateNewPassword(password),
+    confirm: !confirm ? 'Type your password again.' : confirm !== password ? 'The passwords don’t match.' : undefined,
+    terms: agreed ? undefined : 'Please confirm you understand Bidify uses virtual money.',
+  });
+
+  // Re-check a field when the user leaves it, but only once they've typed something.
+  const onBlur = (field: keyof Errors) => () => {
+    const all = validate();
+    setErrors(prev => ({ ...prev, [field]: all[field] }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-    
+    setFormError('');
+    const next = validate();
+    setErrors(next);
+    const first = (Object.keys(refs) as (keyof Errors)[]).find(k => next[k]);
+    if (first) return refs[first].current?.focus();
+
     setIsLoading(true);
-    
     try {
       await register(username, email, password);
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError('Registration failed. Please try again.');
+      if (err instanceof AuthError && (err.field === 'email' || err.field === 'username')) {
+        setErrors({ [err.field]: err.message });
+        refs[err.field].current?.focus();
+      } else {
+        setFormError(err instanceof Error ? err.message : 'We couldn’t create your account. Please try again.');
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen grid-bg flex items-center justify-center px-4 py-12">
-      <div className="absolute top-0 left-0 w-full h-16 bg-dark-blue/80 backdrop-blur-md border-b border-grid-blue/30 flex items-center px-4">
-        <Link to="/" className="flex items-center gap-2 text-neon-blue">
-          <ArrowLeft size={18} />
-          <span className="font-orbitron">Back to Home</span>
-        </Link>
-      </div>
-      
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md relative"
-      >
-        <div className="card border-neon-blue/30 p-8">
-          <div className="text-center mb-6">
-            <h1 className="text-3xl font-orbitron text-gradient mb-2">Create Account</h1>
-            <p className="text-white/70">Begin your trading journey</p>
-          </div>
-          
-          {error && (
-            <div className="bg-error/10 border border-error/30 text-error p-3 rounded mb-4 text-sm">
-              {error}
-            </div>
-          )}
-          
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label htmlFor="username" className="block text-white/80 mb-2 text-sm font-medium">
-                Username
-              </label>
-              <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50">
-                  <User size={18} />
-                </div>
-                <input
-                  id="username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="w-full bg-dark-blue/50 border border-grid-blue/50 rounded py-2 pl-10 pr-3 
-                            text-white placeholder-white/30 focus:border-neon-blue focus:ring-1 focus:ring-neon-blue/50 
-                            focus:outline-none transition-all duration-200"
-                  placeholder="tradername"
-                  required
-                />
-              </div>
-            </div>
-            
-            <div className="mb-4">
-              <label htmlFor="email" className="block text-white/80 mb-2 text-sm font-medium">
-                Email Address
-              </label>
-              <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50">
-                  <Mail size={18} />
-                </div>
-                <input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-dark-blue/50 border border-grid-blue/50 rounded py-2 pl-10 pr-3 
-                            text-white placeholder-white/30 focus:border-neon-blue focus:ring-1 focus:ring-neon-blue/50 
-                            focus:outline-none transition-all duration-200"
-                  placeholder="name@example.com"
-                  required
-                />
-              </div>
-            </div>
-            
-            <div className="mb-4">
-              <label htmlFor="password" className="block text-white/80 mb-2 text-sm font-medium">
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50">
-                  <Lock size={18} />
-                </div>
-                <input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-dark-blue/50 border border-grid-blue/50 rounded py-2 pl-10 pr-3 
-                            text-white placeholder-white/30 focus:border-neon-blue focus:ring-1 focus:ring-neon-blue/50 
-                            focus:outline-none transition-all duration-200"
-                  placeholder="••••••••"
-                  required
-                />
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <label htmlFor="confirmPassword" className="block text-white/80 mb-2 text-sm font-medium">
-                Confirm Password
-              </label>
-              <div className="relative">
-                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50">
-                  <Lock size={18} />
-                </div>
-                <input
-                  id="confirmPassword"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full bg-dark-blue/50 border border-grid-blue/50 rounded py-2 pl-10 pr-3 
-                            text-white placeholder-white/30 focus:border-neon-blue focus:ring-1 focus:ring-neon-blue/50 
-                            focus:outline-none transition-all duration-200"
-                  placeholder="••••••••"
-                  required
-                />
-              </div>
-            </div>
-            
-            <button
-              type="submit"
-              disabled={isLoading}
-              className={`w-full neon-button-filled py-3 flex justify-center ${
-                isLoading ? 'opacity-70 cursor-not-allowed' : ''
-              }`}
-            >
-              {isLoading ? 'Creating account...' : 'Create Account'}
-            </button>
-          </form>
-          
-          <div className="mt-6 text-center text-white/70 text-sm">
-            Already have an account?{' '}
-            <Link to="/login" className="text-neon-cyan hover:underline">
-              Sign in
-            </Link>
-          </div>
+    <AuthShell
+      title="Create your account"
+      subtitle="Start with $100,000 of virtual money."
+      footer={
+        <>
+          Already have an account?{' '}
+          <Link to="/login" className="text-neon-cyan hover:underline rounded">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      {formError && (
+        <div className="mb-4">
+          <InlineAlert tone="error">{formError}</InlineAlert>
         </div>
-        
-        <div className="absolute -z-10 inset-0 blur-[100px] bg-neon-blue/20 rounded-full"></div>
-      </motion.div>
-    </div>
+      )}
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <Field
+          ref={refs.username}
+          label="Username"
+          autoComplete="username"
+          icon={<User size={18} />}
+          value={username}
+          onChange={e => setUsername(e.target.value)}
+          onBlur={username ? onBlur('username') : undefined}
+          error={errors.username}
+          hint={`Shown on the leaderboard. ${USERNAME_RULE}`}
+          maxLength={20}
+        />
+        <Field
+          ref={refs.email}
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          icon={<Mail size={18} />}
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          onBlur={email ? onBlur('email') : undefined}
+          error={errors.email}
+          placeholder="name@example.com"
+        />
+        <Field
+          ref={refs.password}
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          icon={<Lock size={18} />}
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          onBlur={password ? onBlur('password') : undefined}
+          error={errors.password}
+          hint={PASSWORD_RULE}
+          maxLength={72}
+        />
+        <Field
+          ref={refs.confirm}
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          icon={<Lock size={18} />}
+          value={confirm}
+          onChange={e => setConfirm(e.target.value)}
+          onBlur={confirm ? onBlur('confirm') : undefined}
+          error={errors.confirm}
+          maxLength={72}
+        />
+
+        <div>
+          <label className="flex items-start gap-3 text-sm cursor-pointer">
+            <input
+              ref={refs.terms}
+              type="checkbox"
+              checked={agreed}
+              onChange={e => {
+                setAgreed(e.target.checked);
+                if (e.target.checked) setErrors(prev => ({ ...prev, terms: undefined }));
+              }}
+              aria-invalid={errors.terms ? true : undefined}
+              aria-describedby={errors.terms ? 'terms-error' : undefined}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-neon-blue"
+            />
+            <span className="text-white/90">
+              I understand Bidify uses <strong>virtual money only</strong> and nothing here is financial advice.
+            </span>
+          </label>
+          {errors.terms && (
+            <p id="terms-error" className="text-sm text-[#FF8A9F] mt-1.5">
+              {errors.terms}
+            </p>
+          )}
+        </div>
+
+        <button type="submit" disabled={isLoading} className="w-full neon-button-filled py-3">
+          {isLoading ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+    </AuthShell>
   );
 };
 

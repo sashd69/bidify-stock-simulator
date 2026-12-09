@@ -1,87 +1,38 @@
-import { ExternalLink } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Newspaper } from 'lucide-react';
 
-const StockNews = () => {
-  // Mock news data
-  const mockNews = [
-    {
-      id: 1,
-      title: "Apple Announces New AI Integration Across Product Line",
-      source: "Tech Times",
-      date: "2 hours ago",
-      symbol: "AAPL",
-      url: "#"
-    },
-    {
-      id: 2,
-      title: "Tesla Surpasses Production Targets in Q2",
-      source: "EV News",
-      date: "5 hours ago",
-      symbol: "TSLA",
-      url: "#"
-    },
-    {
-      id: 3,
-      title: "Microsoft's Azure Revenue Grows 40% Year-over-Year",
-      source: "Cloud Computing Weekly",
-      date: "8 hours ago",
-      symbol: "MSFT",
-      url: "#"
-    },
-    {
-      id: 4,
-      title: "Amazon Expands Same-Day Delivery to 15 New Markets",
-      source: "Retail Insider",
-      date: "12 hours ago",
-      symbol: "AMZN",
-      url: "#"
-    },
-    {
-      id: 5,
-      title: "NVIDIA Unveils Next-Generation Chip for AI Applications",
-      source: "Semiconductor Today",
-      date: "1 day ago",
-      symbol: "NVDA",
-      url: "#"
-    }
-  ];
+/*
+ * PHASE 1: sample headlines, clearly labelled. The old version linked every headline to "#",
+ * which looked clickable but went nowhere. PHASE 3 replaces this with real company news from the
+ * market data provider (with working links to the source).
+ */
+const sampleNews = [
+  { id: 1, title: 'How earnings reports can move a stock’s price', symbol: 'AAPL' },
+  { id: 2, title: 'Why electric-vehicle makers’ shares swing more than most', symbol: 'TSLA' },
+  { id: 3, title: 'Cloud computing: what investors watch in tech results', symbol: 'MSFT' },
+  { id: 4, title: 'Retail stocks and the holiday shopping season', symbol: 'AMZN' },
+];
 
-  return (
-    <div className="card">
-      <h2 className="text-xl font-orbitron mb-4">Market News</h2>
-      <div className="space-y-1">
-        {mockNews.map((news, index) => (
-          <motion.div 
-            key={news.id}
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, delay: index * 0.1 }}
-            className="flex items-center p-3 rounded hover:bg-grid-blue/30 transition-colors"
-          >
-            <div className="flex-1">
-              <div className="flex items-center mb-1">
-                <span className="inline-block px-2 py-1 text-xs font-orbitron rounded bg-neon-blue/20 text-neon-blue mr-2">
-                  {news.symbol}
-                </span>
-                <span className="text-white/50 text-xs">{news.date} · {news.source}</span>
-              </div>
-              <h3 className="text-white font-medium">{news.title}</h3>
-            </div>
-            <div>
-              <a 
-                href={news.url} 
-                className="p-2 rounded-full hover:bg-grid-blue/40 transition-colors inline-flex"
-                target="_blank" 
-                rel="noopener noreferrer"
-              >
-                <ExternalLink size={16} className="text-neon-blue" />
-              </a>
-            </div>
-          </motion.div>
-        ))}
-      </div>
+const StockNews = () => (
+  <section aria-labelledby="news-heading" className="card">
+    <div className="flex items-center justify-between gap-2 mb-4">
+      <h2 id="news-heading" className="text-xl">
+        Market news
+      </h2>
+      <span className="text-xs px-2 py-0.5 rounded border border-warning/50 text-warning">Sample headlines</span>
     </div>
-  );
-};
+    <ul className="divide-y divide-grid-blue/60">
+      {sampleNews.map(n => (
+        <li key={n.id} className="flex items-start gap-3 py-3">
+          <Newspaper size={18} className="text-muted shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <span className="inline-block px-1.5 py-0.5 text-xs font-semibold rounded bg-neon-blue/15 text-neon-blue mr-2">{n.symbol}</span>
+            <span className="text-white">{n.title}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <p className="text-xs text-muted mt-3">Live news from real sources arrives with live market data.</p>
+  </section>
+);
 
 export default StockNews;

@@ -1,106 +1,104 @@
-import { Link, useLocation } from 'react-router-dom';
-import { Home, PieChart, LineChart, Trophy, Award, X } from 'lucide-react';
+import { useEffect } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { Home, PieChart, LineChart, Trophy, Award, HelpCircle, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { motion } from 'framer-motion';
 
 interface SidebarProps {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
 }
 
+const navItems = [
+  { path: '/dashboard', name: 'Dashboard', hint: 'Your overview', icon: Home },
+  { path: '/trading', name: 'Trade', hint: 'Buy and sell stocks', icon: LineChart },
+  { path: '/portfolio', name: 'Portfolio', hint: 'What you own', icon: PieChart },
+  { path: '/challenges', name: 'Challenges', hint: 'Goals to practise', icon: Award },
+  { path: '/leaderboard', name: 'Leaderboard', hint: 'Compare with others', icon: Trophy },
+];
+
+/*
+ * Mobile: slides in from the left with a backdrop. Desktop: always visible.
+ * Previously Framer Motion set an inline translateX(-100%) that overrode `md:translate-x-0`,
+ * so on desktop the sidebar was pushed off-screen and left an empty column. Plain CSS classes fix it.
+ */
 const Sidebar: React.FC<SidebarProps> = ({ sidebarOpen, setSidebarOpen }) => {
-  const location = useLocation();
-  const { user } = useAuth();
+  const { user, logout, restartOnboarding } = useAuth();
+  const navigate = useNavigate();
 
-  const navItems = [
-    { path: '/dashboard', name: 'Dashboard', icon: <Home size={20} /> },
-    { path: '/portfolio', name: 'Portfolio', icon: <PieChart size={20} /> },
-    { path: '/trading', name: 'Trading', icon: <LineChart size={20} /> },
-    { path: '/leaderboard', name: 'Leaderboard', icon: <Trophy size={20} /> },
-    { path: '/challenges', name: 'Challenges', icon: <Award size={20} /> },
-  ];
-
-  // Mobile sidebar backdrop
-  const backdrop = {
-    visible: { opacity: 1 },
-    hidden: { opacity: 0 },
-  };
-
-  // Sidebar animation
-  const sidebar = {
-    open: { x: 0 },
-    closed: { x: '-100%' },
-  };
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSidebarOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sidebarOpen, setSidebarOpen]);
 
   return (
     <>
-      {/* Mobile backdrop */}
       {sidebarOpen && (
-        <motion.div
-          initial="hidden"
-          animate="visible"
-          exit="hidden"
-          variants={backdrop}
-          className="fixed inset-0 bg-black/50 z-20 md:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
+        <div className="fixed inset-0 bg-black/60 z-20 md:hidden" aria-hidden="true" onClick={() => setSidebarOpen(false)} />
       )}
 
-      {/* Sidebar */}
-      <motion.div
-        initial={false}
-        animate={sidebarOpen ? 'open' : 'closed'}
-        variants={sidebar}
-        className={`fixed md:sticky top-0 left-0 z-30 md:z-10 h-screen w-64 md:w-56 
-                   bg-dark-blue/80 backdrop-blur-md md:translate-x-0
-                   border-r border-grid-blue/30 pt-20 md:pt-16 transition-transform duration-300`}
+      <aside
+        id="app-sidebar"
+        className={`fixed md:sticky top-0 left-0 z-20 h-screen w-64 md:w-60 shrink-0 flex flex-col
+                    bg-dark-blue/95 md:bg-dark-blue/70 backdrop-blur-md border-r border-grid-blue/40 pt-20
+                    transition-transform duration-300 md:translate-x-0
+                    ${sidebarOpen ? 'translate-x-0' : '-translate-x-full invisible md:visible'}`}
       >
-        <div className="md:hidden absolute top-4 right-4">
-          <button 
-            onClick={() => setSidebarOpen(false)}
-            className="p-2 rounded-md text-neon-blue hover:bg-grid-blue/20"
+        <nav aria-label="Main" className="flex-1 overflow-y-auto">
+          <ul className="px-3 space-y-1">
+            {navItems.map(({ path, name, hint, icon: Icon }) => (
+              <li key={path}>
+                <NavLink
+                  to={path}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2.5 rounded-md ${
+                      isActive
+                        ? 'bg-neon-blue/20 text-white border border-neon-blue/60'
+                        : 'text-white/85 border border-transparent hover:bg-grid-blue/50 hover:text-white'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon size={20} aria-hidden="true" className={isActive ? 'text-neon-cyan' : 'text-muted'} />
+                      <span className="flex flex-col leading-tight">
+                        <span className="font-medium">{name}</span>
+                        <span className="text-xs text-muted">{hint}</span>
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="p-3 border-t border-grid-blue/40">
+          <button
+            type="button"
+            onClick={() => {
+              setSidebarOpen(false);
+              restartOnboarding();
+            }}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-white/85 hover:bg-grid-blue/50 hover:text-white"
           >
-            <X size={20} />
+            <HelpCircle size={20} aria-hidden="true" className="text-muted" />
+            <span className="font-medium">How Bidify works</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              navigate('/');
+            }}
+            className="sm:hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-white/85 hover:bg-grid-blue/50 hover:text-white"
+          >
+            <LogOut size={20} aria-hidden="true" className="text-muted" />
+            <span className="font-medium">Log out{user ? ` (${user.username})` : ''}</span>
           </button>
         </div>
-
-        {user && (
-          <div className="md:hidden px-4 py-3 border-b border-grid-blue/30 mb-4">
-            <p className="text-neon-cyan font-orbitron text-sm">{user.username}</p>
-            <p className="text-success font-orbitron text-sm mt-1">${user.balance.toLocaleString()}</p>
-          </div>
-        )}
-
-        <ul className="px-2 space-y-1">
-          {navItems.map((item) => (
-            <li key={item.path}>
-              <Link
-                to={item.path}
-                className={`flex items-center space-x-3 px-4 py-3 rounded-md font-orbitron text-sm
-                          ${location.pathname === item.path
-                    ? 'bg-neon-blue/20 text-neon-blue shadow-neon-blue border border-neon-blue/50'
-                    : 'text-white/70 hover:bg-grid-blue/30 hover:text-white'
-                  }`}
-                onClick={() => setSidebarOpen(false)}
-              >
-                <span>{item.icon}</span>
-                <span>{item.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        
-        <div className="absolute bottom-8 left-0 right-0 px-4">
-          <div className="card bg-gradient-to-br from-grid-blue/50 to-dark-blue/50">
-            <p className="text-xs text-center text-white/70 mb-2">Current Challenge</p>
-            <p className="text-xs font-orbitron text-center text-neon-cyan">Beat the Market</p>
-            <div className="mt-2 bg-dark-blue/50 h-2 rounded-full">
-              <div className="bg-neon-cyan h-full rounded-full" style={{ width: '45%' }}></div>
-            </div>
-            <p className="text-xs text-right mt-1 text-white/70">45% complete</p>
-          </div>
-        </div>
-      </motion.div>
+      </aside>
     </>
   );
 };
