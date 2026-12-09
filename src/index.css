@@ -3,16 +3,37 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-bg-dark text-white font-sans overflow-x-hidden;
+  /* Dark native scrollbars, date pickers and form controls. */
+  :root {
+    color-scheme: dark;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  body {
+    @apply bg-bg-dark text-white font-sans overflow-x-hidden antialiased;
+  }
+
+  /* Orbitron is for headings and the logo only: it is hard to read in long text and numbers. */
+  h1, h2 {
     @apply font-orbitron;
   }
 
   button, a {
-    @apply transition-all duration-300;
+    @apply transition-colors duration-200;
+  }
+
+  /* One visible focus style everywhere (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid #00FFF5;
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: rgb(255 255 255 / 0.5);
+  }
+
+  /* Numbers line up in columns and don't jiggle as prices tick. */
+  .num {
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -20,65 +41,70 @@
   .container-app {
     @apply container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl;
   }
-  
-  .neon-border {
-    @apply border border-neon-blue/50 shadow-neon-blue;
-  }
-
-  .neon-glow {
-    @apply shadow-neon-blue;
-  }
-
-  .neon-text {
-    @apply text-neon-blue font-orbitron;
-  }
 
   .neon-button {
-    @apply bg-transparent border border-neon-blue text-neon-blue 
-           hover:bg-neon-blue/10 hover:shadow-neon-blue
-           px-6 py-2 rounded font-orbitron transition-all duration-300;
+    @apply inline-flex items-center justify-center gap-2 bg-transparent border border-neon-blue text-neon-blue
+           hover:bg-neon-blue/10 px-6 py-2 rounded-md font-medium
+           disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .neon-button-filled {
-    @apply bg-neon-blue/20 border border-neon-blue text-neon-blue 
-           hover:bg-neon-blue/30 hover:shadow-neon-blue
-           px-6 py-2 rounded font-orbitron transition-all duration-300;
+    @apply inline-flex items-center justify-center gap-2 bg-neon-blue/20 border border-neon-blue text-neon-blue
+           hover:bg-neon-blue/30 px-6 py-2 rounded-md font-medium
+           disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .card {
     @apply bg-bg-card backdrop-blur-md rounded-lg border border-grid-blue/50 p-6;
   }
-  
-  .animate-float {
-    animation: float 3s ease-in-out infinite;
+
+  .input {
+    @apply w-full bg-dark-blue/60 border border-grid-blue rounded-md py-2.5 px-3 text-white
+           focus:border-neon-blue focus:ring-1 focus:ring-neon-blue/60 focus:outline-none;
+  }
+
+  .input[aria-invalid='true'] {
+    @apply border-error focus:border-error focus:ring-error/60;
+  }
+
+  .th {
+    @apply py-3 px-2 sm:px-3 text-muted font-medium text-sm whitespace-nowrap;
+  }
+
+  .td {
+    @apply py-3 px-2 sm:px-3;
+  }
+
+  /* Screen-reader-only text is absolutely positioned. Without a positioned ancestor it escapes
+     scrollable tables and widens the whole page on phones. */
+  .overflow-x-auto {
+    position: relative;
   }
 
   .grid-bg {
     @apply bg-grid-pattern bg-darker-blue;
   }
-  
+
   .glassmorphism {
     @apply bg-dark-blue/40 backdrop-blur-md border border-grid-blue/30;
+  }
+
+  .sr-only-focusable:not(:focus) {
+    @apply sr-only;
   }
 }
 
 @keyframes scanline {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(100%);
-  }
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
 }
 
 .scanline {
-  position: absolute;
+  position: fixed;
+  top: 0;
   width: 100%;
   height: 5px;
-  background: linear-gradient(to bottom, 
-    transparent 0%, 
-    rgba(0, 169, 255, 0.2) 50%, 
-    transparent 100%);
+  background: linear-gradient(to bottom, transparent 0%, rgba(0, 169, 255, 0.2) 50%, transparent 100%);
   animation: scanline 8s linear infinite;
   pointer-events: none;
   z-index: 10;
@@ -89,9 +115,14 @@
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  text-fill-color: transparent;
 }
 
-.pixelated {
-  image-rendering: pixelated;
+@media (prefers-reduced-motion: reduce) {
+  .scanline { display: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

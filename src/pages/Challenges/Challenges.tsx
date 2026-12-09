@@ -1,347 +1,195 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { mockChallenges } from '../../utils/mockData';
-import { Award, Check, Clock, Info, Sparkles, Trophy, TrendingUp } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Award, Check, Lightbulb, Target } from 'lucide-react';
+import { usePortfolio } from '../../contexts/PortfolioContext';
+import { PageHeader } from '../../components/ui/PageHeader';
 
+interface Challenge {
+  id: string;
+  title: string;
+  description: string;
+  current: number;
+  target: number;
+  unit: string;
+  tips: string[];
+}
+
+/*
+ * Progress is now worked out from your real trades and holdings (it used to be fixed numbers with
+ * deadlines in April 2025). Cash rewards come in Phase 4, when challenges are stored on the server
+ * and can't be claimed twice.
+ */
 const Challenges = () => {
-  const [selectedChallenge, setSelectedChallenge] = useState(mockChallenges[0]);
-  
-  // Filter active and completed challenges
-  const activeChallengers = mockChallenges.filter(challenge => !challenge.completed);
-  const completedChallenges = mockChallenges.filter(challenge => challenge.completed);
+  const { trades, holdings, investedValue } = usePortfolio();
+
+  const challenges = useMemo<Challenge[]>(() => {
+    const now = new Date();
+    const tradesThisMonth = trades.filter(t => {
+      const d = new Date(t.at);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }).length;
+    const industries = new Set(holdings.map(h => h.industry)).size;
+    const largestShare = investedValue ? Math.max(...holdings.map(h => h.marketValue / investedValue)) : 1;
+    const balancedStocks = largestShare <= 0.2 ? holdings.length : 0;
+
+    return [
+      {
+        id: 'first-trade',
+        title: 'First trade',
+        description: 'Buy your first share of any company.',
+        current: Math.min(trades.length, 1),
+        target: 1,
+        unit: 'trade',
+        tips: ['Open Trade, pick a company you know, and start with just 1 share.', 'Check the estimated cost before you confirm.'],
+      },
+      {
+        id: 'diversify',
+        title: 'Diversification pro',
+        description: 'Own stocks from at least 5 different industries at the same time.',
+        current: Math.min(industries, 5),
+        target: 5,
+        unit: 'industries',
+        tips: [
+          'Use the industry filter on the Trade page to find companies in other sectors.',
+          'Spreading money across industries means one bad sector hurts you less.',
+        ],
+      },
+      {
+        id: 'balanced',
+        title: 'Balanced portfolio',
+        description: 'Hold at least 5 stocks with none worth more than 20% of your invested money.',
+        current: Math.min(balancedStocks, 5),
+        target: 5,
+        unit: 'balanced stocks',
+        tips: [
+          'Your Portfolio’s allocation chart shows each stock’s share.',
+          'If one stock grows past 20%, selling a few shares brings it back in line. This is called rebalancing.',
+        ],
+      },
+      {
+        id: 'active',
+        title: 'Active trader',
+        description: 'Make 20 trades (buys or sells) this calendar month.',
+        current: Math.min(tradesThisMonth, 20),
+        target: 20,
+        unit: 'trades',
+        tips: ['Small trades count too: you can practise with 1 share at a time.', 'Try selling part of a position to see how profit and loss is locked in.'],
+      },
+    ];
+  }, [trades, holdings, investedValue]);
+
+  const [selectedId, setSelectedId] = useState(challenges[0].id);
+  const selected = challenges.find(c => c.id === selectedId) ?? challenges[0];
+  const doneCount = challenges.filter(c => c.current >= c.target).length;
 
   return (
     <div className="space-y-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <h1 className="text-3xl font-bold font-orbitron text-gradient mb-2">Challenges</h1>
-        <p className="text-white/70">Complete challenges to earn rewards and boost your portfolio.</p>
-      </motion.div>
+      <PageHeader
+        title="Challenges"
+        description={`Practice goals that build good trading habits. ${doneCount} of ${challenges.length} complete.`}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Challenge List */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className="lg:col-span-1 space-y-6"
-        >
-          {/* Active Challenges */}
-          <div className="card">
-            <h2 className="text-xl font-orbitron mb-4 flex items-center">
-              <Trophy size={20} className="text-neon-cyan mr-2" />
-              Active Challenges
-            </h2>
-            
-            <div className="space-y-3">
-              {activeChallengers.map((challenge) => (
-                <motion.button
-                  key={challenge.id}
-                  onClick={() => setSelectedChallenge(challenge)}
-                  className={`w-full text-left p-3 rounded-lg transition-all ${
-                    selectedChallenge.id === challenge.id
-                      ? 'bg-neon-blue/20 border border-neon-blue/50'
-                      : 'bg-grid-blue/20 border border-grid-blue/30 hover:bg-grid-blue/30'
-                  }`}
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="flex justify-between items-center mb-2">
-                    <h3 className="font-orbitron text-white">
-                      {challenge.title}
-                    </h3>
-                    <div className="flex items-center text-xs text-white/70">
-                      <Clock size={12} className="mr-1" />
-                      {new Date(challenge.deadline).toLocaleDateString()}
-                    </div>
-                  </div>
-                  
-                  <div className="mb-2 h-2 bg-dark-blue/70 rounded-full overflow-hidden">
-                    <div 
-                      className="h-full bg-neon-cyan" 
-                      style={{ width: `${challenge.progress}%` }}
-                    ></div>
-                  </div>
-                  
-                  <div className="flex justify-between items-center text-xs text-white/70">
-                    <span>{challenge.progress}% complete</span>
-                    <span className="text-neon-cyan font-orbitron">+${challenge.reward.toLocaleString()}</span>
-                  </div>
-                </motion.button>
-              ))}
-            </div>
-          </div>
-          
-          {/* Completed Challenges */}
-          {completedChallenges.length > 0 && (
-            <div className="card">
-              <h2 className="text-xl font-orbitron mb-4 flex items-center">
-                <Check size={20} className="text-success mr-2" />
-                Completed Challenges
-              </h2>
-              
-              <div className="space-y-3">
-                {completedChallenges.map((challenge) => (
-                  <motion.button
-                    key={challenge.id}
-                    onClick={() => setSelectedChallenge(challenge)}
-                    className={`w-full text-left p-3 rounded-lg transition-all ${
-                      selectedChallenge.id === challenge.id
-                        ? 'bg-success/20 border border-success/50'
-                        : 'bg-grid-blue/20 border border-grid-blue/30 hover:bg-grid-blue/30'
+        <section aria-labelledby="list-heading" className="card lg:col-span-1">
+          <h2 id="list-heading" className="text-xl mb-4 flex items-center gap-2">
+            <Target size={20} className="text-neon-cyan" aria-hidden="true" /> Your challenges
+          </h2>
+          <ul className="space-y-3">
+            {challenges.map(c => {
+              const pct = Math.round((c.current / c.target) * 100);
+              const complete = c.current >= c.target;
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(c.id)}
+                    aria-pressed={c.id === selected.id}
+                    className={`w-full text-left p-3 rounded-lg border ${
+                      c.id === selected.id ? 'bg-neon-blue/15 border-neon-blue/60' : 'bg-grid-blue/30 border-grid-blue hover:bg-grid-blue/50'
                     }`}
-                    whileHover={{ scale: 1.02 }}
-                    transition={{ duration: 0.2 }}
                   >
-                    <div className="flex justify-between items-center mb-2">
-                      <h3 className="font-orbitron text-white">
-                        {challenge.title}
-                      </h3>
-                      <div className="bg-success/20 text-success text-xs py-1 px-2 rounded">
-                        Completed
-                      </div>
-                    </div>
-                    
-                    <div className="mb-2 h-2 bg-dark-blue/70 rounded-full overflow-hidden">
-                      <div className="h-full bg-success" style={{ width: '100%' }}></div>
-                    </div>
-                    
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-white/70">100% complete</span>
-                      <span className="text-success font-orbitron">+${challenge.reward.toLocaleString()}</span>
-                    </div>
-                  </motion.button>
-                ))}
-              </div>
-            </div>
-          )}
-        </motion.div>
+                    <span className="flex justify-between items-center gap-2 mb-2">
+                      <span className="font-semibold text-white">{c.title}</span>
+                      {complete && (
+                        <span className="inline-flex items-center gap-1 text-xs text-success">
+                          <Check size={14} aria-hidden="true" /> Done
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className="block h-2 bg-dark-blue rounded-full overflow-hidden"
+                      role="progressbar"
+                      aria-valuenow={pct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`${c.title} progress`}
+                    >
+                      <span className={`block h-full ${complete ? 'bg-success' : 'bg-neon-cyan'}`} style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="block text-xs text-muted mt-1.5">
+                      {c.current} of {c.target} {c.unit}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-        {/* Challenge Details */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="lg:col-span-2"
-        >
-          <div className="card h-full flex flex-col">
-            <div className="flex justify-between items-start mb-6">
-              <h2 className="text-2xl font-orbitron text-gradient">
-                {selectedChallenge.title}
-              </h2>
-              
-              <div className={`flex items-center text-xs py-1 px-3 rounded ${
-                selectedChallenge.completed
-                  ? 'bg-success/20 text-success' 
-                  : 'bg-neon-blue/20 text-neon-blue'
-              }`}>
-                {selectedChallenge.completed ? 'Completed' : 'In Progress'}
-              </div>
+        <section aria-labelledby="detail-heading" aria-live="polite" className="card lg:col-span-2 flex flex-col gap-6">
+          <div className="flex flex-wrap justify-between items-start gap-3">
+            <h2 id="detail-heading" className="text-2xl text-gradient">
+              {selected.title}
+            </h2>
+            <span
+              className={`text-xs py-1 px-2.5 rounded ${
+                selected.current >= selected.target ? 'bg-success/15 text-success' : 'bg-neon-blue/15 text-neon-blue'
+              }`}
+            >
+              {selected.current >= selected.target ? 'Completed' : 'In progress'}
+            </span>
+          </div>
+
+          <p className="text-white/90">{selected.description}</p>
+
+          <div>
+            <div className="flex justify-between text-sm mb-2">
+              <span className="font-medium">Progress</span>
+              <span className="text-muted">
+                {selected.current} of {selected.target} {selected.unit}
+              </span>
             </div>
-            
-            <div className="flex flex-col md:flex-row gap-6 mb-6">
-              <div className="flex-1 bg-grid-blue/20 rounded-lg p-4">
-                <div className="flex items-center mb-2">
-                  <Info size={16} className="text-white/70 mr-2" />
-                  <h3 className="font-medium">Challenge Description</h3>
-                </div>
-                <p className="text-white/70">{selectedChallenge.description}</p>
-              </div>
-              
-              <div className="flex-1 bg-grid-blue/20 rounded-lg p-4">
-                <div className="flex items-center mb-2">
-                  <Award size={16} className="text-neon-cyan mr-2" />
-                  <h3 className="font-medium">Reward</h3>
-                </div>
-                <div className="text-neon-cyan font-orbitron text-2xl">
-                  ${selectedChallenge.reward.toLocaleString()}
-                </div>
-                <p className="text-white/70 text-sm mt-1">Added to your portfolio balance</p>
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <div className="flex justify-between items-center mb-2">
-                <h3 className="font-medium">Progress</h3>
-                <span className="text-white/70 text-sm">
-                  {selectedChallenge.progress}% Complete
-                </span>
-              </div>
-              <div className="h-4 bg-dark-blue/70 rounded-full overflow-hidden">
-                <div 
-                  className={`h-full ${selectedChallenge.completed ? 'bg-success' : 'bg-neon-cyan'}`} 
-                  style={{ width: `${selectedChallenge.progress}%` }}
-                ></div>
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <div className="flex items-center mb-2">
-                <Clock size={16} className="text-white/70 mr-2" />
-                <h3 className="font-medium">Deadline</h3>
-              </div>
-              <p className="text-white/70">
-                {new Date(selectedChallenge.deadline).toLocaleDateString(undefined, {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric'
-                })}
-              </p>
-            </div>
-            
-            <div className="bg-gradient-to-br from-grid-blue/30 to-dark-blue/80 rounded-lg p-4 mt-auto">
-              <h3 className="font-orbitron mb-3 flex items-center">
-                <Sparkles size={16} className="text-neon-cyan mr-2" />
-                Tips to Complete This Challenge
-              </h3>
-              
-              <ul className="space-y-2 text-white/80 text-sm">
-                {selectedChallenge.title === 'Beat the Market' && (
-                  <>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Focus on high-growth sectors like technology and renewable energy.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Look for stocks with recent positive momentum and analyst upgrades.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Monitor market news for opportunities to capitalize on positive events.</p>
-                    </li>
-                  </>
-                )}
-                
-                {selectedChallenge.title === 'Diversification Pro' && (
-                  <>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Add stocks from Technology, Financial Services, Healthcare, Consumer Goods, and Energy sectors.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Balance your portfolio with both growth and value stocks.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Include stocks with different market capitalizations (large, mid, small).</p>
-                    </li>
-                  </>
-                )}
-                
-                {selectedChallenge.title === 'Trading Volume' && (
-                  <>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Set aside specific times each day to research and execute trades.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Look for stocks with high volatility to capitalize on price movements.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Consider trading smaller amounts more frequently to increase volume.</p>
-                    </li>
-                  </>
-                )}
-                
-                {selectedChallenge.title === 'Diamond Hands' && (
-                  <>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Choose fundamentally strong companies that may experience short-term volatility.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Set a specific stop-loss threshold that's beyond the 5% drop requirement.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Stay informed about the company to maintain confidence during price drops.</p>
-                    </li>
-                  </>
-                )}
-                
-                {selectedChallenge.title === 'Risk Management' && (
-                  <>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Regularly rebalance your portfolio to maintain proper allocations.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>When a stock approaches 20% of your portfolio, consider selling a portion.</p>
-                    </li>
-                    <li className="flex items-start">
-                      <div className="flex-shrink-0 mr-2">•</div>
-                      <p>Diversify across multiple sectors to naturally limit single-stock exposure.</p>
-                    </li>
-                  </>
-                )}
-              </ul>
+            <div className="h-3 bg-dark-blue rounded-full overflow-hidden" aria-hidden="true">
+              <div
+                className={`h-full ${selected.current >= selected.target ? 'bg-success' : 'bg-neon-cyan'}`}
+                style={{ width: `${(selected.current / selected.target) * 100}%` }}
+              />
             </div>
           </div>
-        </motion.div>
-      </div>
 
-      {/* Upcoming Challenges */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.3 }}
-        className="card"
-      >
-        <h2 className="text-xl font-orbitron mb-6 flex items-center">
-          <TrendingUp size={20} className="text-neon-purple mr-2" />
-          Upcoming Challenges
-        </h2>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[
-            {
-              title: "Options Master",
-              description: "Successfully execute 5 profitable options trades",
-              reward: 15000,
-              date: "Starts May 1"
-            },
-            {
-              title: "Sector Rotation",
-              description: "Achieve gains by rotating between 3 different sectors",
-              reward: 12000,
-              date: "Starts May 15"
-            },
-            {
-              title: "Earnings Season",
-              description: "Trade 10 stocks before their earnings announcement",
-              reward: 20000,
-              date: "Starts June 1"
-            }
-          ].map((challenge, index) => (
-            <motion.div
-              key={index}
-              className="bg-grid-blue/20 border border-grid-blue/30 p-4 rounded-lg"
-              whileHover={{ scale: 1.02 }}
-              transition={{ duration: 0.2 }}
-            >
-              <div className="flex justify-between items-center mb-2">
-                <h3 className="font-orbitron">{challenge.title}</h3>
-                <div className="bg-neon-purple/20 text-neon-purple text-xs py-1 px-2 rounded">Coming Soon</div>
-              </div>
-              <p className="text-white/70 text-sm mb-3">{challenge.description}</p>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-white/50">{challenge.date}</span>
-                <span className="text-neon-purple font-orbitron">+${challenge.reward.toLocaleString()}</span>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </motion.div>
+          <div className="bg-grid-blue/30 rounded-lg p-4">
+            <h3 className="font-semibold mb-2 flex items-center gap-2">
+              <Lightbulb size={16} className="text-neon-cyan" aria-hidden="true" /> How to do it
+            </h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-white/90 text-sm">
+              {selected.tips.map(t => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-auto">
+            <p className="text-sm text-muted flex items-center gap-2">
+              <Award size={16} aria-hidden="true" /> Rewards for completing challenges are coming soon.
+            </p>
+            {selected.current < selected.target && (
+              <Link to="/trading" className="neon-button-filled">
+                Go to Trade
+              </Link>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 };

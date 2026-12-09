@@ -1,219 +1,217 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Chart, registerables } from 'chart.js';
+import { Link } from 'react-router-dom';
 import { Line } from 'react-chartjs-2';
-import { mockPortfolioHistory, mockHoldings, mockTrades } from '../../utils/mockData';
+import { LineChart, ShoppingCart, History } from 'lucide-react';
+import '../../lib/chart';
+import { tooltipStyle } from '../../lib/chart';
+import { useAuth } from '../../contexts/AuthContext';
+import { useMarket } from '../../contexts/MarketContext';
+import { usePortfolio } from '../../contexts/PortfolioContext';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Change } from '../../components/ui/Change';
+import { InfoTip } from '../../components/ui/InfoTip';
+import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/States';
+import { formatInt, formatMoney } from '../../lib/format';
 import PortfolioSummary from './PortfolioSummary';
 import StockNews from './StockNews';
-import { TrendingUp, TrendingDown } from 'lucide-react';
-
-// Register Chart.js components
-Chart.register(...registerables);
 
 const Dashboard = () => {
-  // Format data for the portfolio performance chart
-  const [chartData, setChartData] = useState({
-    labels: mockPortfolioHistory.map(entry => {
-      const date = new Date(entry.date);
-      return `${date.getMonth() + 1}/${date.getDate()}`;
-    }),
-    datasets: [
-      {
-        label: 'Portfolio Value',
-        data: mockPortfolioHistory.map(entry => entry.value),
-        fill: true,
-        borderColor: '#00A9FF',
-        backgroundColor: 'rgba(0, 169, 255, 0.1)',
-        tension: 0.4,
-        pointRadius: 0,
-        pointHoverRadius: 5,
-        pointHoverBackgroundColor: '#00FFF5',
-        pointHoverBorderColor: '#00FFF5',
-        pointHoverBorderWidth: 2,
-      }
-    ]
-  });
+  const { user } = useAuth();
+  const { status: marketStatus, error: marketError, refresh } = useMarket();
+  const { status, error, reload, history, holdings, trades } = usePortfolio();
 
-  // Calculate portfolio metrics
-  const currentValue = mockPortfolioHistory[mockPortfolioHistory.length - 1].value;
-  const previousValue = mockPortfolioHistory[mockPortfolioHistory.length - 8].value;
-  const weeklyChange = currentValue - previousValue;
-  const weeklyChangePercent = (weeklyChange / previousValue) * 100;
+  const topHoldings = [...holdings].sort((a, b) => b.marketValue - a.marketValue).slice(0, 5);
+  const recentTrades = trades.slice(0, 5);
+
+  const header = (
+    <PageHeader
+      title="Dashboard"
+      description={`Welcome${user ? `, ${user.username}` : ''}. Here’s how your virtual portfolio is doing.`}
+      actions={
+        <Link to="/trading" className="neon-button-filled">
+          <ShoppingCart size={16} aria-hidden="true" /> Trade
+        </Link>
+      }
+    />
+  );
+
+  // Don't show "you own nothing" while data is still on its way, or if it failed to load.
+  if (status === 'error' || marketStatus === 'error') {
+    return (
+      <div className="space-y-6">
+        {header}
+        <div className="card">
+          <ErrorState
+            message={(status === 'error' ? error : marketError) ?? 'We couldn’t load your dashboard.'}
+            onRetry={() => (status === 'error' ? reload() : refresh())}
+          />
+        </div>
+      </div>
+    );
+  }
+  if (status === 'loading' || marketStatus === 'loading') {
+    return (
+      <div className="space-y-6">
+        {header}
+        <SkeletonRows rows={2} cols={4} />
+        <SkeletonRows rows={6} cols={3} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <h1 className="text-3xl font-bold font-orbitron text-gradient mb-2">Dashboard</h1>
-        <p className="text-white/70">Welcome back. Here's your trading overview.</p>
-      </motion.div>
+      {header}
 
-      {/* Portfolio Summary */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.1 }}
-      >
-        <PortfolioSummary 
-          currentValue={currentValue}
-          weeklyChange={weeklyChange}
-          weeklyChangePercent={weeklyChangePercent}
-        />
-      </motion.div>
+      <PortfolioSummary />
 
-      {/* Portfolio Performance Chart */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-        className="card"
-      >
-        <h2 className="text-xl font-orbitron mb-4">Portfolio Performance</h2>
-        <div className="h-80">
-          <Line 
-            data={chartData}
-            options={{
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: {
-                legend: {
-                  display: false
+      <section aria-labelledby="perf-heading" className="card">
+        <h2 id="perf-heading" className="text-xl mb-4">
+          Portfolio value over time
+        </h2>
+        {history.length < 2 ? (
+          <EmptyState icon={<LineChart size={22} />} title="Your chart builds up day by day">
+            We save your portfolio’s value once a day (whenever you visit or trade). After your second day you’ll see a line here.
+          </EmptyState>
+        ) : (
+          <div className="h-72" role="img" aria-label={`Line chart of your portfolio value. Latest value ${formatMoney(history[history.length - 1].value)}.`}>
+            <Line
+              data={{
+                labels: history.map(p =>
+                  new Date(p.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                ),
+                datasets: [
+                  {
+                    label: 'Portfolio value',
+                    data: history.map(p => p.value),
+                    fill: true,
+                    borderColor: '#00A9FF',
+                    backgroundColor: 'rgba(0, 169, 255, 0.12)',
+                    tension: 0.3,
+                    pointRadius: history.length < 20 ? 3 : 0,
+                    pointHoverRadius: 5,
+                  },
+                ],
+              }}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                  legend: { display: false },
+                  tooltip: { ...tooltipStyle, callbacks: { label: ctx => formatMoney(Number(ctx.raw)) } },
                 },
-                tooltip: {
-                  mode: 'index',
-                  intersect: false,
-                  backgroundColor: 'rgba(4, 13, 33, 0.8)',
-                  titleColor: '#00FFF5',
-                  bodyColor: '#FFFFFF',
-                  borderColor: 'rgba(0, 169, 255, 0.5)',
-                  borderWidth: 1,
-                  padding: 10,
-                  titleFont: {
-                    family: "'Orbitron', sans-serif",
-                    size: 12
-                  },
-                  bodyFont: {
-                    family: "'Roboto', sans-serif"
-                  },
-                  callbacks: {
-                    label: function(context) {
-                      return `$${context.raw.toLocaleString()}`;
-                    }
-                  }
-                }
-              },
-              scales: {
-                x: {
-                  grid: {
-                    color: 'rgba(12, 30, 62, 0.3)'
-                  },
-                  ticks: {
-                    color: 'rgba(255, 255, 255, 0.7)'
-                  }
+                scales: {
+                  x: { grid: { color: 'rgba(12, 30, 62, 0.6)' } },
+                  y: { grid: { color: 'rgba(12, 30, 62, 0.6)' }, ticks: { callback: v => formatMoney(Number(v)) } },
                 },
-                y: {
-                  grid: {
-                    color: 'rgba(12, 30, 62, 0.3)'
-                  },
-                  ticks: {
-                    color: 'rgba(255, 255, 255, 0.7)',
-                    callback: function(value) {
-                      return `$${value.toLocaleString()}`;
-                    }
-                  }
-                }
-              }
-            }}
-          />
-        </div>
-      </motion.div>
+              }}
+            />
+          </div>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Top Holdings */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-          className="card"
-        >
-          <h2 className="text-xl font-orbitron mb-4">Top Holdings</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-grid-blue/30">
-                  <th className="text-left py-3 text-white/70 font-normal">Symbol</th>
-                  <th className="text-left py-3 text-white/70 font-normal">Quantity</th>
-                  <th className="text-right py-3 text-white/70 font-normal">Value</th>
-                  <th className="text-right py-3 text-white/70 font-normal">Profit/Loss</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockHoldings.slice(0, 4).map((holding, index) => (
-                  <tr key={index} className="border-b border-grid-blue/20">
-                    <td className="py-3 font-orbitron text-white">{holding.symbol}</td>
-                    <td className="py-3">{holding.quantity}</td>
-                    <td className="py-3 text-right">${holding.totalValue.toLocaleString()}</td>
-                    <td className="py-3 text-right">
-                      <div className={`flex items-center justify-end ${holding.profit >= 0 ? 'text-success' : 'text-error'}`}>
-                        {holding.profit >= 0 ? <TrendingUp size={14} className="mr-1" /> : <TrendingDown size={14} className="mr-1" />}
-                        {holding.profit.toFixed(2)} ({holding.profitPercent.toFixed(2)}%)
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section aria-labelledby="top-heading" className="card">
+          <div className="flex items-center justify-between mb-4">
+            <h2 id="top-heading" className="text-xl">
+              Your biggest holdings
+            </h2>
+            {holdings.length > 0 && (
+              <Link to="/portfolio" className="text-sm text-neon-cyan hover:underline rounded">
+                See all
+              </Link>
+            )}
           </div>
-        </motion.div>
+          {topHoldings.length === 0 ? (
+            <EmptyState
+              icon={<ShoppingCart size={22} />}
+              title="You don’t own any stocks yet"
+              action={
+                <Link to="/trading" className="neon-button-filled">
+                  Buy your first stock
+                </Link>
+              }
+            >
+              You have $100,000 of virtual cash ready to use.
+            </EmptyState>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-grid-blue">
+                    <th scope="col" className="th text-left">Stock</th>
+                    <th scope="col" className="th text-right">Shares</th>
+                    <th scope="col" className="th text-right">
+                      <span className="inline-flex items-center gap-1">Value <InfoTip term="marketValue" /></span>
+                    </th>
+                    <th scope="col" className="th text-right">
+                      <span className="inline-flex items-center gap-1">Profit / loss <InfoTip term="profitLoss" /></span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topHoldings.map(h => (
+                    <tr key={h.symbol} className="border-b border-grid-blue/50 last:border-0">
+                      <th scope="row" className="td text-left font-semibold">{h.symbol}</th>
+                      <td className="td text-right num">{formatInt(h.quantity)}</td>
+                      <td className="td text-right num">{formatMoney(h.marketValue)}</td>
+                      <td className="td text-right">
+                        <Change value={h.profit} percent={h.profitPercent} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
-        {/* Recent Trades */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.4 }}
-          className="card"
-        >
-          <h2 className="text-xl font-orbitron mb-4">Recent Trades</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-grid-blue/30">
-                  <th className="text-left py-3 text-white/70 font-normal">Date</th>
-                  <th className="text-left py-3 text-white/70 font-normal">Symbol</th>
-                  <th className="text-left py-3 text-white/70 font-normal">Type</th>
-                  <th className="text-right py-3 text-white/70 font-normal">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockTrades.slice(0, 5).map((trade, index) => (
-                  <tr key={index} className="border-b border-grid-blue/20">
-                    <td className="py-3 text-sm">
-                      {new Date(trade.timestamp).toLocaleDateString()}
-                    </td>
-                    <td className="py-3 font-orbitron">{trade.symbol}</td>
-                    <td className={`py-3 ${trade.type === 'buy' ? 'text-success' : 'text-error'}`}>
-                      {trade.type.toUpperCase()}
-                    </td>
-                    <td className="py-3 text-right">${trade.total.toLocaleString()}</td>
+        <section aria-labelledby="trades-heading" className="card">
+          <h2 id="trades-heading" className="text-xl mb-4">
+            Recent trades
+          </h2>
+          {recentTrades.length === 0 ? (
+            <EmptyState icon={<History size={22} />} title="No trades yet">
+              Your buys and sells will show up here.
+            </EmptyState>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-grid-blue">
+                    <th scope="col" className="th text-left">Date</th>
+                    <th scope="col" className="th text-left">Stock</th>
+                    <th scope="col" className="th text-left">Type</th>
+                    <th scope="col" className="th text-right">Amount</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
+                </thead>
+                <tbody>
+                  {recentTrades.map(t => (
+                    <tr key={t.id} className="border-b border-grid-blue/50 last:border-0">
+                      <td className="td text-sm text-muted whitespace-nowrap">
+                        {new Date(t.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                      </td>
+                      <td className="td font-semibold">{t.symbol}</td>
+                      <td className="td">
+                        <span
+                          className={`text-xs font-semibold px-2 py-0.5 rounded ${
+                            t.side === 'buy' ? 'bg-success/15 text-success' : 'bg-error/15 text-[#FF8A9F]'
+                          }`}
+                        >
+                          {t.side === 'buy' ? 'Bought' : 'Sold'} {formatInt(t.quantity)}
+                        </span>
+                      </td>
+                      <td className="td text-right num">{formatMoney(t.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* Market News */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.5 }}
-      >
-        <StockNews />
-      </motion.div>
+      <StockNews />
     </div>
   );
 };

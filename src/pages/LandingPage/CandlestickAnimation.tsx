@@ -24,6 +24,9 @@ const CandlestickAnimation = () => {
     
     setCandlesticks(initialCandlesticks);
     
+    // Respect "reduce motion": draw the chart once and don't animate it.
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
     // Update candlesticks periodically
     const interval = setInterval(() => {
       setCandlesticks(prev => {
@@ -55,7 +58,8 @@ const CandlestickAnimation = () => {
   }, []);
 
   return (
-    <div className="relative w-full max-w-md h-80 p-4 card">
+    // Decorative only: hidden from screen readers.
+    <div className="relative w-full max-w-md h-80 p-4 card" aria-hidden="true">
       <div className="absolute inset-0 bg-grid-pattern opacity-20" />
       
       <div className="relative h-full flex items-end justify-around">
@@ -106,7 +110,7 @@ const CandlestickAnimation = () => {
                 <motion.div
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  className="absolute -right-16 top-0 bg-dark-blue/90 px-2 py-1 text-xs font-orbitron rounded border border-grid-blue/50"
+                  className="absolute -right-16 top-0 bg-dark-blue/90 px-2 py-1 text-xs num rounded border border-grid-blue/50"
                 >
                   <span className={candle.isPositive ? 'text-success' : 'text-error'}>
                     ${(200 + candle.height * 2).toFixed(2)}

@@ -1,264 +1,236 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { mockStocks, getUpdatedStocks, Stock } from '../../utils/mockData';
-import { Search, TrendingUp, TrendingDown, RefreshCw, Filter } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Search, RefreshCw, SearchX, Star } from 'lucide-react';
+import { useMarket } from '../../contexts/MarketContext';
+import { usePortfolio } from '../../contexts/PortfolioContext';
+import { Stock } from '../../utils/mockData';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { SortDir, SortHeader } from '../../components/ui/SortHeader';
+import { Change } from '../../components/ui/Change';
+import { InfoTip } from '../../components/ui/InfoTip';
+import { EmptyState, ErrorState, InlineAlert, SkeletonRows } from '../../components/ui/States';
+import { formatInt, formatMoney, formatVolume } from '../../lib/format';
 import StockDetail from './StockDetail';
 
+type SortKey = 'symbol' | 'price' | 'changePercent' | 'volume';
+
 const Trading = () => {
-  const [stocks, setStocks] = useState<Stock[]>(mockStocks);
+  const { stocks, status, error, lastUpdated, refreshing, refresh } = useMarket();
+  const { sharesOwned, watchlist, toggleWatch } = usePortfolio();
+  const [watchOnly, setWatchOnly] = useState(false);
+  const [watchError, setWatchError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedStock, setSelectedStock] = useState<Stock | null>(null);
-  const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [filterIndustry, setFilterIndustry] = useState<string>('');
-  const [sortConfig, setSortConfig] = useState<{
-    key: string;
-    direction: 'ascending' | 'descending';
-  }>({
-    key: 'symbol',
-    direction: 'ascending',
-  });
-  const [isLoading, setIsLoading] = useState(false);
+  const [industry, setIndustry] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('symbol');
+  const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const [selected, setSelected] = useState<string | null>(null);
 
-  // Get unique industries from stocks
-  const industries = Array.from(new Set(mockStocks.map(stock => stock.industry)));
+  const industries = useMemo(() => Array.from(new Set(stocks.map(s => s.industry))).sort(), [stocks]);
 
-  // Refresh stock data periodically
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setStocks(getUpdatedStocks());
-    }, 3000);
+  const rows = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return stocks
+      .filter(s => (!q || s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)) && (!industry || s.industry === industry) && (!watchOnly || watchlist.has(s.symbol)))
+      .sort((a: Stock, b: Stock) => {
+        const av = a[sortKey];
+        const bv = b[sortKey];
+        const cmp = typeof av === 'string' ? av.localeCompare(bv as string) : (av as number) - (bv as number);
+        return sortDir === 'asc' ? cmp : -cmp;
+      });
+  }, [stocks, searchTerm, industry, watchOnly, watchlist, sortKey, sortDir]);
 
-    return () => clearInterval(interval);
-  }, []);
-
-  // Handle manual refresh
-  const handleRefresh = () => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setStocks(getUpdatedStocks());
-      setIsLoading(false);
-    }, 800);
+  const onSort = (k: SortKey) => {
+    if (k === sortKey) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortKey(k);
+      setSortDir(k === 'symbol' ? 'asc' : 'desc');
+    }
   };
 
-  // Handle sort
-  const requestSort = (key: string) => {
-    let direction: 'ascending' | 'descending' = 'ascending';
-    
-    if (sortConfig.key === key && sortConfig.direction === 'ascending') {
-      direction = 'descending';
-    }
-    
-    setSortConfig({ key, direction });
+  const clearFilters = () => {
+    setSearchTerm('');
+    setIndustry('');
+    setWatchOnly(false);
   };
 
-  // Sort stocks
-  const sortedStocks = [...stocks].sort((a, b) => {
-    if (a[sortConfig.key as keyof Stock] < b[sortConfig.key as keyof Stock]) {
-      return sortConfig.direction === 'ascending' ? -1 : 1;
+  const onStar = async (symbol: string) => {
+    setWatchError(null);
+    try {
+      await toggleWatch(symbol);
+    } catch (e) {
+      setWatchError(e instanceof Error ? e.message : 'Couldn’t update your watchlist.');
     }
-    if (a[sortConfig.key as keyof Stock] > b[sortConfig.key as keyof Stock]) {
-      return sortConfig.direction === 'ascending' ? 1 : -1;
-    }
-    return 0;
-  });
-
-  // Filter stocks by search term and industry
-  const filteredStocks = sortedStocks.filter(stock => {
-    const matchesSearch = 
-      stock.symbol.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      stock.name.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesIndustry = filterIndustry === '' || stock.industry === filterIndustry;
-    
-    return matchesSearch && matchesIndustry;
-  });
+  };
 
   return (
     <div className="space-y-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <h1 className="text-3xl font-bold font-orbitron text-gradient mb-2">Trading</h1>
-        <p className="text-white/70">Buy and sell stocks as simulated prices tick in real time.</p>
-      </motion.div>
+      <PageHeader title="Trade" description="Pick a company and buy or sell shares with your virtual cash." />
 
-      {/* Filters and Search */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.1 }}
-        className="flex flex-col md:flex-row justify-between gap-4"
-      >
+      <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
-          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-            <Search size={16} className="text-white/50" />
-          </div>
+          <label htmlFor="stock-search" className="sr-only">
+            Search stocks
+          </label>
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" aria-hidden="true" />
           <input
-            type="text"
-            className="bg-dark-blue/50 border border-grid-blue/50 text-white text-sm rounded-lg 
-                     focus:ring-neon-blue focus:border-neon-blue block w-full pl-10 p-3"
-            placeholder="Search by symbol or company name"
+            id="stock-search"
+            type="search"
+            className="input pl-10"
+            placeholder="Search by symbol or company, e.g. AAPL or Apple"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={e => setSearchTerm(e.target.value)}
           />
         </div>
-        
         <div className="flex gap-3">
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <Filter size={16} className="text-white/50" />
-            </div>
-            <select
-              className="bg-dark-blue/50 border border-grid-blue/50 text-white text-sm rounded-lg 
-                         focus:ring-neon-blue focus:border-neon-blue block w-full pl-10 p-3 pr-8"
-              value={filterIndustry}
-              onChange={(e) => setFilterIndustry(e.target.value)}
-            >
-              <option value="">All Industries</option>
-              {industries.map((industry, index) => (
-                <option key={index} value={industry}>
-                  {industry}
-                </option>
-              ))}
-            </select>
-          </div>
-          
+          <label htmlFor="industry" className="sr-only">
+            Filter by industry
+          </label>
+          <select id="industry" className="input md:w-56" value={industry} onChange={e => setIndustry(e.target.value)}>
+            <option value="">All industries</option>
+            {industries.map(i => (
+              <option key={i} value={i}>
+                {i}
+              </option>
+            ))}
+          </select>
           <button
-            onClick={handleRefresh}
-            disabled={isLoading}
-            className="flex items-center justify-center bg-dark-blue/50 border border-grid-blue/50 
-                     text-white rounded-lg p-3 focus:ring-neon-blue focus:border-neon-blue
-                     hover:bg-grid-blue/30 transition-colors"
+            type="button"
+            onClick={() => setWatchOnly(w => !w)}
+            aria-pressed={watchOnly}
+            className={`neon-button px-3 shrink-0 ${watchOnly ? 'bg-neon-blue/20' : ''}`}
           >
-            <RefreshCw size={16} className={`${isLoading ? 'animate-spin' : ''}`} />
+            <Star size={16} aria-hidden="true" className={watchOnly ? 'fill-current' : ''} />
+            <span className="hidden sm:inline">Watchlist</span>
+            <span className="sr-only sm:hidden">Show watchlist only</span>
+          </button>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing}
+            aria-label="Refresh prices"
+            className="neon-button px-3 shrink-0"
+          >
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
           </button>
         </div>
-      </motion.div>
+      </div>
 
-      {/* Stocks Table */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-        className="card"
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-grid-blue/30">
-                <th 
-                  className="text-left py-4 px-4 text-white/70 font-normal cursor-pointer hover:text-white"
-                  onClick={() => requestSort('symbol')}
-                >
-                  <div className="flex items-center">
-                    Symbol
-                    {sortConfig.key === 'symbol' && (
-                      <span className="ml-1">
-                        {sortConfig.direction === 'ascending' ? '↑' : '↓'}
-                      </span>
-                    )}
-                  </div>
-                </th>
-                <th 
-                  className="text-left py-4 px-4 text-white/70 font-normal cursor-pointer hover:text-white"
-                  onClick={() => requestSort('name')}
-                >
-                  <div className="flex items-center">
-                    Company
-                    {sortConfig.key === 'name' && (
-                      <span className="ml-1">
-                        {sortConfig.direction === 'ascending' ? '↑' : '↓'}
-                      </span>
-                    )}
-                  </div>
-                </th>
-                <th 
-                  className="text-right py-4 px-4 text-white/70 font-normal cursor-pointer hover:text-white"
-                  onClick={() => requestSort('price')}
-                >
-                  <div className="flex items-center justify-end">
-                    Price
-                    {sortConfig.key === 'price' && (
-                      <span className="ml-1">
-                        {sortConfig.direction === 'ascending' ? '↑' : '↓'}
-                      </span>
-                    )}
-                  </div>
-                </th>
-                <th 
-                  className="text-right py-4 px-4 text-white/70 font-normal cursor-pointer hover:text-white"
-                  onClick={() => requestSort('changePercent')}
-                >
-                  <div className="flex items-center justify-end">
-                    Change
-                    {sortConfig.key === 'changePercent' && (
-                      <span className="ml-1">
-                        {sortConfig.direction === 'ascending' ? '↑' : '↓'}
-                      </span>
-                    )}
-                  </div>
-                </th>
-                <th className="text-right py-4 px-4 text-white/70 font-normal">Volume</th>
-                <th className="text-center py-4 px-4 text-white/70 font-normal">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredStocks.map((stock, index) => (
-                <tr 
-                  key={index} 
-                  className="border-b border-grid-blue/20 hover:bg-grid-blue/20 transition-colors"
-                >
-                  <td className="py-4 px-4 font-orbitron text-neon-blue">{stock.symbol}</td>
-                  <td className="py-4 px-4">
-                    <div className="flex flex-col">
-                      <span className="text-white">{stock.name}</span>
-                      <span className="text-white/50 text-xs">{stock.industry}</span>
-                    </div>
-                  </td>
-                  <td className="py-4 px-4 text-right font-medium">${stock.price.toFixed(2)}</td>
-                  <td className="py-4 px-4 text-right">
-                    <div className={`flex items-center justify-end ${stock.change >= 0 ? 'text-success' : 'text-error'}`}>
-                      {stock.change >= 0 ? <TrendingUp size={14} className="mr-1" /> : <TrendingDown size={14} className="mr-1" />}
-                      {stock.change >= 0 ? '+' : ''}{stock.change.toFixed(2)} ({stock.change >= 0 ? '+' : ''}{stock.changePercent.toFixed(2)}%)
-                    </div>
-                  </td>
-                  <td className="py-4 px-4 text-right text-white/70">
-                    {(stock.volume / 1000000).toFixed(2)}M
-                  </td>
-                  <td className="py-4 px-4 text-center">
-                    <button
-                      onClick={() => {
-                        setSelectedStock(stock);
-                        setIsDetailOpen(true);
-                      }}
-                      className="neon-button-filled py-1 px-3 text-sm"
-                    >
-                      Trade
-                    </button>
-                  </td>
+      <p className="text-xs text-muted -mt-2">
+        Prices are simulated and update every few seconds. Tap ☆ to add a stock to your watchlist
+        {lastUpdated && <> · last updated {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</>}
+      </p>
+
+      {watchError && <InlineAlert tone="error">{watchError}</InlineAlert>}
+      {error && status === 'ready' && <InlineAlert tone="error">{error} Showing the last prices we received.</InlineAlert>}
+
+      <section aria-labelledby="stocks-heading" className="card p-0 sm:p-2">
+        <h2 id="stocks-heading" className="sr-only">
+          Stocks
+        </h2>
+        {status === 'loading' ? (
+          <div className="p-4">
+            <SkeletonRows rows={8} cols={4} />
+          </div>
+        ) : status === 'error' ? (
+          <ErrorState message={error ?? 'We couldn’t load prices.'} onRetry={refresh} />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={watchOnly && watchlist.size === 0 ? <Star size={22} /> : <SearchX size={22} />}
+            title={watchOnly && watchlist.size === 0 ? 'Your watchlist is empty' : 'No stocks match your search'}
+            action={
+              <button type="button" className="neon-button" onClick={clearFilters}>
+                Clear search and filters
+              </button>
+            }
+          >
+            {watchOnly && watchlist.size === 0
+              ? "Tap the star next to any stock to keep an eye on it here."
+              : "Try a different company name or symbol, or show all industries."}
+          </EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm sm:text-base">
+              <caption className="sr-only">
+                Stocks you can trade. {rows.length} shown. Column headers with buttons can be sorted.
+              </caption>
+              <thead>
+                <tr className="border-b border-grid-blue">
+                  <SortHeader label="Company" column="symbol" sortKey={sortKey} dir={sortDir} onSort={onSort} />
+                  <SortHeader label="Price" column="price" sortKey={sortKey} dir={sortDir} onSort={onSort} align="right" />
+                  <SortHeader
+                    label="Today"
+                    column="changePercent"
+                    sortKey={sortKey}
+                    dir={sortDir}
+                    onSort={onSort}
+                    align="right"
+                    extra={<InfoTip term="change" />}
+                  />
+                  <SortHeader
+                    label="Volume"
+                    column="volume"
+                    sortKey={sortKey}
+                    dir={sortDir}
+                    onSort={onSort}
+                    align="right"
+                    className="hidden md:table-cell"
+                    extra={<InfoTip term="volume" />}
+                  />
+                  <th scope="col" className="th text-right">
+                    <span className="sr-only">Action</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          
-          {filteredStocks.length === 0 && (
-            <div className="text-center py-8 text-white/50">
-              No stocks match your search criteria.
-            </div>
-          )}
-        </div>
-      </motion.div>
+              </thead>
+              <tbody>
+                {rows.map(stock => {
+                  const owned = sharesOwned(stock.symbol);
+                  return (
+                    <tr key={stock.symbol} className="border-b border-grid-blue/50 last:border-0 hover:bg-grid-blue/30">
+                      <th scope="row" className="td text-left font-normal">
+                        <div className="flex items-start gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onStar(stock.symbol)}
+                            aria-pressed={watchlist.has(stock.symbol)}
+                            aria-label={`Watch ${stock.symbol}`}
+                            className={`mt-0.5 p-1 -m-1 rounded ${watchlist.has(stock.symbol) ? 'text-warning' : 'text-muted hover:text-white'}`}
+                          >
+                            <Star size={16} aria-hidden="true" className={watchlist.has(stock.symbol) ? 'fill-current' : ''} />
+                          </button>
+                          <div className="flex flex-col">
+                            <span className="font-semibold text-neon-blue">{stock.symbol}</span>
+                            <span className="text-white text-sm">{stock.name}</span>
+                            <span className="text-muted text-xs hidden sm:block">
+                              {stock.industry}
+                              {owned > 0 && <> · you own {formatInt(owned)}</>}
+                            </span>
+                          </div>
+                        </div>
+                      </th>
+                      <td className="td text-right font-medium num">{formatMoney(stock.price)}</td>
+                      <td className="td text-right">
+                        <Change value={stock.change} percent={stock.changePercent} showMoney={false} />
+                      </td>
+                      <td className="td text-right text-muted num hidden md:table-cell">{formatVolume(stock.volume)}</td>
+                      <td className="td text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelected(stock.symbol)}
+                          className="neon-button-filled py-1.5 px-3 sm:px-4 text-sm"
+                          aria-label={`Trade ${stock.name} (${stock.symbol})`}
+                        >
+                          Trade
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
-      {/* Stock Detail Modal */}
-      {selectedStock && (
-        <StockDetail 
-          stock={selectedStock} 
-          isOpen={isDetailOpen} 
-          onClose={() => setIsDetailOpen(false)} 
-        />
-      )}
+      <StockDetail symbol={selected} onClose={() => setSelected(null)} />
     </div>
   );
 };

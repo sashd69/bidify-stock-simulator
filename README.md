@@ -16,39 +16,49 @@ A gamified trading simulator. Practise buying and selling stocks with virtual mo
 
 ## Project status
 
-This version is a front-end prototype:
-
-- Stock prices, news, holdings, challenges and the leaderboard come from a simulated dataset in [`src/utils/mockData.ts`](src/utils/mockData.ts).
-- Sign-in is simulated in the browser (stored in `localStorage`).
-- [`supabase/migrations`](supabase/migrations) contains the database schema for the backend: `profiles`, `transactions` and `holdings` tables with row-level security, so each user can only read and change their own data. It is not wired into the app yet.
-
-Contributions toward a real backend and live market data are welcome.
+- **Accounts:** real sign-up, sign-in, email confirmation and password reset (Supabase Auth).
+- **Trading:** every order runs through one database function, `place_order`, which checks cash and shares and updates the wallet, holdings, order history and cash ledger in a single transaction.
+- **Prices:** simulated by the database for now (a small random walk every few seconds). Live market data is the next phase.
+- **Leaderboard:** your real portfolio value, ranked among sample players until real rankings arrive.
 
 ## Tech stack
 
-React 18, TypeScript, Vite, Tailwind CSS, Chart.js (react-chartjs-2), Framer Motion, React Router, Lucide icons. Supabase (PostgreSQL) schema for the planned backend.
+React 18, TypeScript, Vite, Tailwind CSS, Chart.js (react-chartjs-2), Framer Motion, React Router, Lucide icons. Supabase (PostgreSQL, Auth, row-level security).
 
 ## Getting started
+
+You need Node 18+ and a free [Supabase](https://supabase.com) project. Full step-by-step instructions are in [docs/SETUP.md](docs/SETUP.md). In short:
+
+1. Create a Supabase project and run the three files in [`supabase/migrations`](supabase/migrations) in order.
+2. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
+3. Install and run:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Then open the URL Vite prints (usually http://localhost:5173).
+Other scripts:
 
-Other scripts: `npm run build` (production build), `npm run preview` (serve the build), `npm run lint`.
+| Command | What it does |
+|---|---|
+| `npm run build` | Production build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript check |
+| `npm run test:db` | Runs the migrations on an in-memory Postgres (PGlite) and tests the trading and security rules. No Supabase needed. |
 
 ## Project structure
 
 ```
 src/
-  components/   Layout (navbar, sidebar), auth route guard, chat assistant
-  contexts/     AuthContext (sign-in state)
+  components/   layout, onboarding, chat helper, shared UI (dialogs, tooltips, states)
+  contexts/     Auth, Market (prices) and Portfolio (wallet, trades) state
+  lib/          Supabase client, formatting, validation, glossary
   pages/        Landing, Auth, Dashboard, Portfolio, Trading, Challenges, Leaderboard
-  utils/        mockData.ts (simulated market data)
 supabase/
-  migrations/   database schema and row-level security policies
+  migrations/   schema, row-level security, trading functions, seed stocks
+tests/
+  db.test.mjs   database tests
 ```
 
 ## Contributing

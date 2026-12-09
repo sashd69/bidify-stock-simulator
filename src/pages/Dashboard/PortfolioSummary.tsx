@@ -1,117 +1,78 @@
-import { ArrowUpRight, ArrowDownRight, Layers, DollarSign, BarChart3, TrendingUp } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Layers, Wallet, BarChart3, TrendingUp } from 'lucide-react';
+import { usePortfolio } from '../../contexts/PortfolioContext';
+import { formatMoney } from '../../lib/format';
+import { Change } from '../../components/ui/Change';
+import { InfoTip } from '../../components/ui/InfoTip';
+import { GlossaryKey } from '../../lib/glossary';
 
-interface PortfolioSummaryProps {
-  currentValue: number;
-  weeklyChange: number;
-  weeklyChangePercent: number;
+function StatCard({
+  label,
+  term,
+  icon,
+  value,
+  footer,
+}: {
+  label: string;
+  term: GlossaryKey;
+  icon: React.ReactNode;
+  value: React.ReactNode;
+  footer: React.ReactNode;
+}) {
+  return (
+    <div className="card p-5 flex flex-col justify-between gap-3 min-h-[8.5rem]">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-muted text-sm flex items-center gap-1.5">
+          {label} <InfoTip term={term} />
+        </p>
+        <span className="text-neon-blue" aria-hidden="true">
+          {icon}
+        </span>
+      </div>
+      <p className="text-2xl font-semibold num">{value}</p>
+      <div className="text-sm">{footer}</div>
+    </div>
+  );
 }
 
-const PortfolioSummary: React.FC<PortfolioSummaryProps> = ({ 
-  currentValue, 
-  weeklyChange, 
-  weeklyChangePercent 
-}) => {
-  const isPositive = weeklyChange >= 0;
+const PortfolioSummary = () => {
+  const { totalValue, cash, investedValue, totalReturn, totalReturnPercent, dayChange, dayChangePercent, holdings } = usePortfolio();
+  const cashShare = totalValue ? (cash / totalValue) * 100 : 100;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-      {/* Portfolio Value Card */}
-      <motion.div 
-        className="card h-40 relative overflow-hidden"
-        whileHover={{ scale: 1.02 }}
-        transition={{ duration: 0.2 }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-neon-blue/20 to-transparent" />
-        <div className="absolute top-0 right-0 p-4">
-          <Layers size={24} className="text-neon-blue" />
-        </div>
-        <div className="relative h-full flex flex-col justify-between p-4">
-          <div>
-            <p className="text-white/70 mb-1">Portfolio Value</p>
-            <h3 className="text-2xl font-orbitron text-white">${currentValue.toLocaleString()}</h3>
-          </div>
-          <div className="flex items-center text-sm">
-            <div className={`flex items-center ${isPositive ? 'text-success' : 'text-error'}`}>
-              {isPositive ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
-              <span className="ml-1">{weeklyChangePercent.toFixed(2)}%</span>
-            </div>
-            <span className="text-white/50 ml-2">this week</span>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Available Cash Card */}
-      <motion.div 
-        className="card h-40 relative overflow-hidden"
-        whileHover={{ scale: 1.02 }}
-        transition={{ duration: 0.2 }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-success/20 to-transparent" />
-        <div className="absolute top-0 right-0 p-4">
-          <DollarSign size={24} className="text-success" />
-        </div>
-        <div className="relative h-full flex flex-col justify-between p-4">
-          <div>
-            <p className="text-white/70 mb-1">Available Cash</p>
-            <h3 className="text-2xl font-orbitron text-white">$25,438.92</h3>
-          </div>
-          <div className="text-sm text-white/50">
-            24.5% of portfolio
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Day's Gain/Loss Card */}
-      <motion.div 
-        className="card h-40 relative overflow-hidden"
-        whileHover={{ scale: 1.02 }}
-        transition={{ duration: 0.2 }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-neon-cyan/20 to-transparent" />
-        <div className="absolute top-0 right-0 p-4">
-          <BarChart3 size={24} className="text-neon-cyan" />
-        </div>
-        <div className="relative h-full flex flex-col justify-between p-4">
-          <div>
-            <p className="text-white/70 mb-1">Today's Gain/Loss</p>
-            <h3 className="text-2xl font-orbitron text-success">+$876.45</h3>
-          </div>
-          <div className="flex items-center text-sm">
-            <div className="flex items-center text-success">
-              <ArrowUpRight size={16} />
-              <span className="ml-1">0.82%</span>
-            </div>
-            <span className="text-white/50 ml-2">today</span>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Total Return Card */}
-      <motion.div 
-        className="card h-40 relative overflow-hidden"
-        whileHover={{ scale: 1.02 }}
-        transition={{ duration: 0.2 }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-neon-purple/20 to-transparent" />
-        <div className="absolute top-0 right-0 p-4">
-          <TrendingUp size={24} className="text-neon-purple" />
-        </div>
-        <div className="relative h-full flex flex-col justify-between p-4">
-          <div>
-            <p className="text-white/70 mb-1">Total Return</p>
-            <h3 className="text-2xl font-orbitron text-white">+$15,800.00</h3>
-          </div>
-          <div className="flex items-center text-sm">
-            <div className="flex items-center text-success">
-              <ArrowUpRight size={16} />
-              <span className="ml-1">15.8%</span>
-            </div>
-            <span className="text-white/50 ml-2">all time</span>
-          </div>
-        </div>
-      </motion.div>
-    </div>
+    <section aria-label="Summary" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <StatCard
+        label="Portfolio value"
+        term="portfolioValue"
+        icon={<Layers size={22} />}
+        value={formatMoney(totalValue)}
+        footer={<span className="text-muted">Cash + {holdings.length} stock{holdings.length === 1 ? '' : 's'}</span>}
+      />
+      <StatCard
+        label="Cash"
+        term="cash"
+        icon={<Wallet size={22} />}
+        value={formatMoney(cash)}
+        footer={<span className="text-muted">{cashShare.toFixed(1)}% of your portfolio</span>}
+      />
+      <StatCard
+        label="Today’s change"
+        term="dayChange"
+        icon={<BarChart3 size={22} />}
+        value={<Change value={dayChange} percent={dayChangePercent} size={18} className="text-xl" />}
+        footer={<span className="text-muted">{holdings.length ? `On ${formatMoney(investedValue)} invested` : 'Buy a stock to see this move'}</span>}
+      />
+      <StatCard
+        label="Total return"
+        term="totalReturn"
+        icon={<TrendingUp size={22} />}
+        value={<Change value={totalReturn} size={18} className="text-xl" />}
+        footer={
+          <span className="text-muted">
+            <Change value={totalReturn} percent={totalReturnPercent} showMoney={false} /> since you started with $100,000
+          </span>
+        }
+      />
+    </section>
   );
 };
 
